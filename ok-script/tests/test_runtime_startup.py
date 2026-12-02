@@ -1,14 +1,12 @@
-import sys
 import threading
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-import pytest
-
-from ok import OK
+from ok import OK, _OverlayController, og
 from ok.core.events import communicate
 from ok.device.DeviceManager import DeviceManager
 from ok.util.GlobalConfig import basic_options
+from ok.util.handler import ExitEvent
 
 
 class FakeGlobalConfig:
@@ -48,27 +46,11 @@ def make_runtime(*, auto_start=False, task=0, exit_after=False):
     controller = FakeStartController()
     runtime._headless_app = SimpleNamespace(
         start_controller=controller,
-        initialize_overlay=lambda: setattr(runtime, 'overlay_initialized', True),
+        sync_overlay_source=lambda: setattr(runtime, 'overlay_source_synced', True),
     )
-    runtime.overlay_initialized = False
+    runtime.overlay_source_synced = False
     runtime._app = None
     return runtime, controller
-
-
-def test_ok_checks_web_requirements_before_runtime_initialization():
-    failure = SystemExit(
-        "The web UI requires FastAPI and Uvicorn. Install ok-script[web]."
-    )
-
-    with patch(
-        "ok.ui.web.requirements.check_web_requirements", side_effect=failure
-    ) as check_requirements, patch.object(OK, "do_init") as do_init, \
-            pytest.raises(SystemExit) as exit_info:
-        OK({"gui": {"type": "web", "launch_mode": "server"}})
-
-    assert exit_info.value is failure
-    check_requirements.assert_called_once_with()
-    do_init.assert_not_called()
 
 
 def test_start_runtime_refreshes_devices_once_and_emits_start_success():
@@ -85,7 +67,7 @@ def test_start_runtime_refreshes_devices_once_and_emits_start_success():
     assert runtime.device_manager.refresh_count == 1
     assert controller.calls == []
     assert events == [True]
-    assert runtime.overlay_initialized is True
+    assert runtime.overlay_source_synced is True
 
 
 def test_start_runtime_uses_core_auto_start_instead_of_ui_logic():
@@ -104,58 +86,6 @@ def test_start_runtime_applies_task_arguments_before_auto_start():
 
     assert runtime.device_manager.refresh_count == 0
     assert controller.calls == [(2, True)]
-
-
-def test_ok_start_routes_nested_browser_gui_to_web_server():
-    runtime = object.__new__(OK)
-    runtime.config = {"gui": {"type": "web", "launch_mode": "browser"}}
-
-    with patch("ok.ui.web.server.run_web", return_value=43210) as run_web:
-        assert runtime.start() == 43210
-
-    run_web.assert_called_once_with(
-        runtime.config, open_browser=True, launch_mode="browser", ok_instance=runtime
-    )
-
-
-def test_ok_start_routes_nested_pywebview_ui_to_pywebview():
-    runtime = object.__new__(OK)
-    runtime.config = {"gui": {"type": "web", "launch_mode": "pywebview"}}
-
-    with patch("ok.ui.web.server.run_web", return_value=43210) as run_web:
-        assert runtime.start() == 43210
-
-    run_web.assert_called_once_with(
-        runtime.config, open_browser=True, launch_mode="pywebview", ok_instance=runtime
-    )
-
-
-def test_ok_start_routes_nested_server_gui_without_opening_window():
-    runtime = object.__new__(OK)
-    runtime.config = {"gui": {"type": "web", "launch_mode": "server"}}
-
-    with patch("ok.ui.web.server.run_web", return_value=43210) as run_web:
-        assert runtime.start() == 43210
-
-    run_web.assert_called_once_with(
-        runtime.config, open_browser=False, launch_mode="server", ok_instance=runtime
-    )
-
-
-def test_ok_start_exits_when_web_requirements_are_missing():
-    runtime = object.__new__(OK)
-    runtime.config = {"gui": {"type": "web", "launch_mode": "server"}}
-    runtime.exit_event = threading.Event()
-    runtime._app = None
-    runtime._headless_app = Mock()
-
-    with patch.dict(sys.modules, {"uvicorn": None}), \
-            pytest.raises(SystemExit, match="Install ok-script\\[web\\]") as exit_info:
-        runtime.start()
-
-    assert exit_info.value.code != 0
-    assert runtime.exit_event.is_set()
-    runtime._headless_app.quit.assert_called_once_with()
 
 
 def test_device_refresh_always_publishes_completion_event():
@@ -192,4 +122,49 @@ def test_headless_mcp_waits_for_agent_without_starting_regular_tasks():
         runtime.start()
     server_class.return_value.start.assert_called_once_with()
     runtime.task_executor.start.assert_not_called()
+    assert runtime.overlay_source_synced is True
     assert runtime.exit_event.is_set()
+
+
+def test_headless_idle_start_initializes_overlay_and_runs_executor():
+    runtime, _ = make_runtime(auto_start=False)
+    runtime._mcp_server = None
+    runtime.init_error = None
+    runtime.exit_event = threading.Event()
+    runtime.task_executor = Mock()
+    runtime.wait_task = runtime.exit_event.set
+    runtime.start()
+    assert runtime.overlay_source_synced is True
+    runtime.task_executor.start.assert_called_once_with()
+
+
+def test_headless_task_completion_stops_overlay_and_disconnects_events(monkeypatch):
+    runtime, _ = make_runtime()
+    runtime.exit_event = ExitEvent()
+    runtime.task_executor = SimpleNamespace(current_task=None, thread=None)
+    monkeypatch.setattr(og, "device_manager", None)
+    overlay = Mock(closed=False)
+    monkeypatch.setattr("ok.ui.overlay.Win32GdiOverlay", Mock(return_value=overlay))
+    controller = _OverlayController(runtime.config, {"use_overlay": True}, runtime.exit_event)
+    subscriptions = (
+        (communicate.window, controller.sync_overlay_source),
+        (communicate.adb_devices, controller.sync_overlay_source),
+        (communicate.overlay_source_changed, controller.sync_overlay_source),
+        (communicate.blur_overlay, controller._on_blur_patches),
+        (communicate.clear_blur_overlay, controller._on_clear_blur_patches),
+    )
+    try:
+        assert all(callback in signal._subscribers for signal, callback in subscriptions)
+        controller.sync_overlay_source()
+        assert controller.overlay_window is overlay
+
+        runtime.wait_task(SimpleNamespace(name="Done", enabled=False))
+
+        assert runtime.exit_event.is_set()
+        assert controller.overlay_window is None
+        assert all(callback not in signal._subscribers for signal, callback in subscriptions)
+        controller.stop()
+        assert all(callback not in signal._subscribers for signal, callback in subscriptions)
+        overlay.close.assert_called_once_with(wait=False)
+    finally:
+        runtime.exit_event.set()

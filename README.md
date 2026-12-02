@@ -2,7 +2,7 @@
 
 A macOS Apple Silicon port of [ok-wuthering-waves](https://github.com/ok-oldking/ok-wuthering-waves), an image-recognition automation tool for *Wuthering Waves*, built with [ok-script](https://github.com/ok-oldking/ok-script).
 
-This fork tracks upstream [v3.8.18](https://github.com/ok-oldking/ok-wuthering-waves/releases/tag/v3.8.18) and includes a vendored **ok-script 3.0.15b2**: the official release plus the macOS changes listed in [ok-script/MACOS_PATCHES.md](ok-script/MACOS_PATCHES.md). macOS screen capture, input, game discovery, and UI adaptations are maintained in this repository.
+This fork tracks upstream [v3.8.19](https://github.com/ok-oldking/ok-wuthering-waves/releases/tag/v3.8.19) and includes a vendored **ok-script 3.0.17**: the official release plus the macOS changes listed in [ok-script/MACOS_PATCHES.md](ok-script/MACOS_PATCHES.md). macOS screen capture, input, game discovery, and UI adaptations are maintained in this repository.
 
 ## Features
 
@@ -102,12 +102,7 @@ Run these commands from the repository folder:
 | Mode | Command | Behavior |
 | --- | --- | --- |
 | Qt application | `./run_macos.sh` | Default desktop interface |
-| Web UI in an embedded window | `./run_macos.sh --web` | Starts a local web server and displays the interface through pywebview |
 | Qt debug mode | `./run_macos.sh --debug` | Starts the debug entry point |
-
-The first `--web` launch installs the web dependencies. Switching modes can refresh the dependency stamp.
-
-The web server binds to `127.0.0.1` on an automatically selected port. The web runtime also supports browser and server launch modes, but `--web` selects the embedded window. There is no dedicated browser-mode flag in `run_macos.sh`; see [main_web.py](main_web.py) and the [web server implementation](ok-script/ok/ui/web/server.py) for development configuration.
 
 Opening the tool twice leaves the existing instance running. Close it before starting another instance.
 
@@ -149,7 +144,7 @@ Early shell or dependency-installation errors may appear only in the terminal. I
 
 ## Updating and development
 
-The app can update itself: open **About**, click **Check for updates**, pick `main` and click **Update**. The app closes, updates the checkout, and starts again. The macOS launcher checks dependencies during that restart, including changes to the vendored package and the web extras. This needs a checkout without changes to tracked files.
+The app can update itself: open **About**, click **Check for updates**, pick `main` and click **Update**. The app closes, updates the checkout, and starts again. The macOS launcher checks dependencies during that restart, including changes to the vendored package. This needs a checkout without changes to tracked files.
 
 To update by hand instead: before updating, stop automation and close the tool. Review local changes with `git status`, then update a clean checkout:
 

@@ -1,5 +1,3 @@
-import re
-
 from ok import Logger
 from ok.task.exceptions import WaitFailedException
 from src.task.BaseCombatTask import BaseCombatTask, CharRevivedException
@@ -8,6 +6,7 @@ from src.task.WWOneTimeTask import WWOneTimeTask
 from src.task.task_icons import task_icon
 
 logger = Logger.get_logger(__name__)
+
 
 class TacetTask(WWOneTimeTask, BaseCombatTask):
 
@@ -19,20 +18,17 @@ class TacetTask(WWOneTimeTask, BaseCombatTask):
         self.group_name = 'Daily Activities'
         self.group_icon = task_icon('category-daily')
         self.support_schedule_task = True
+        default_config = {
+            'Which Tacet Suppression to Farm': 1,  # starts with 1
+        }
         self.structure = [4, 5, 5, 7]
         self.total_number = sum(self.structure)
         self.target_enemy_time_out = 10
-        self.default_config = {
-            'Which Tacet Suppression to Farm': 1,
-        }
-        self.config_type['Which Tacet Suppression to Farm'] = {
-            'type': 'int',
-            'min': 1,
-            'max': self.total_number,
-        }
+        default_config.update(self.default_config)
         self.config_description = {
-            'Which Tacet Suppression to Farm': f'The Tacet Suppression number in the F2 list (1-{self.total_number}).',
+            'Which Tacet Suppression to Farm': 'The Tacet Suppression number in the F2 list.',
         }
+        self.default_config = default_config
         self.door_walk_method = {  # starts with 0
             0: [],
             1: [],
@@ -64,7 +60,7 @@ class TacetTask(WWOneTimeTask, BaseCombatTask):
         Both default to the F2 Tacet list selected by config.
         """
         if config is None:
-            config = self.config or self.default_config
+            config = self.config
         if daily:
             must_use = 180 - used_stamina
         else:
@@ -90,25 +86,11 @@ class TacetTask(WWOneTimeTask, BaseCombatTask):
 
             if enter_tacet is None:
                 self.open_boss_book('wuyin')
-                raw_target = config.get('Which Tacet Suppression to Farm', 1)
-                if isinstance(raw_target, str):
-                    match = re.search(r'\d+', raw_target)
-                    index = (int(match.group(0)) - 1) if match else 0
-                else:
-                    try:
-                        index = int(raw_target) - 1
-                    except (ValueError, TypeError):
-                        index = 0
-                total_num = getattr(self, 'total_number', 21)
-                index = max(0, min(index, total_num - 1))
-                is_team = self.teleport_to_tacet(index)
-                if not is_team:
-                    self.wait_click_travel()
-                else:
-                    self.click_team_challenge()
+                index = config.get('Which Tacet Suppression to Farm', 1) - 1
+                self.teleport_to_tacet(index)
             else:
                 enter_tacet()
-                self.click_team_challenge()
+            self.click_team_challenge()
             while True:
                 self.wait_in_team_and_world(time_out=120)
                 try:
@@ -171,6 +153,6 @@ class TacetTask(WWOneTimeTask, BaseCombatTask):
 
     def teleport_to_tacet(self, index):
         self.info_set('Teleport to Tacet Suppression', index)
-        if index < 0 or index >= self.total_number:
-            raise IndexError(self.tr('Index out of range (0-{max_idx}), got {index}').format(max_idx=self.total_number - 1, index=index))
+        if index >= self.total_number:
+            raise IndexError(self.tr('Index out of range, max is {total_number}').format(total_number=self.total_number))
         return self.click_on_book_target(index + 1, self.total_number, self.structure)

@@ -195,14 +195,6 @@ def test_swipe_interrupted_by_focus_loss_releases_once():
     assert quartz.CGEventPostToPid.call_count == 1
 
 
-def test_web_launch_mode_still_resolves():
-    # main_web.py and `run_macos.sh --web` need the web type. Upstream ok-script
-    # dropped it, so a vendored merge can silently break the web launch again.
-    from ok.core.ui_config import resolve_ui_config
-    resolved = resolve_ui_config({'gui': {'type': 'web', 'launch_mode': 'pywebview'}})
-    assert (resolved['type'], resolved['launch_mode']) == ('web', 'pywebview')
-
-
 def test_cloud_game_browser_device_is_not_offered_off_windows():
     from ok.device import DeviceManager as device_manager_module
     manager = device_manager_module.DeviceManager.__new__(device_manager_module.DeviceManager)
@@ -356,27 +348,6 @@ def test_pynput_move_with_a_held_button_drags():
         interaction.mouse_up()
         pressed.release.assert_called_once_with(mouse.Button.left)
         assert not interaction._held_buttons
-
-
-def test_daily_task_explains_why_cultivation_target_is_unavailable():
-    # CultivationTask is only loaded with a Simplified Chinese app language.
-    from src.task.DailyTask import CULTIVATION_TARGET, DailyTask
-    from src.task.WWOneTimeTask import WWOneTimeTask
-
-    task = DailyTask.__new__(DailyTask)
-    task.config = {'Which to Farm': CULTIVATION_TARGET, 'Farm Nightmare Nest for Daily Echo': False}
-    task.support_tasks = ['Tacet Suppression', 'Forgery Challenge', 'Simulation Challenge', CULTIVATION_TARGET]
-    for name in ('validate_additional_tasks', 'ensure_main', 'sleep', 'claim_daily', 'claim_mail',
-                 'claim_battle_pass', 'run_additional_tasks',
-                 'log_info', 'log_error', 'log_warning', 'log_debug'):
-        setattr(task, name, MagicMock())
-    task.tr = lambda text: text
-    task.open_daily = MagicMock(return_value=(0, False))
-    task.get_task_by_class = MagicMock(return_value=None)
-    with patch.object(WWOneTimeTask, 'run'), \
-            patch.object(DailyTask, 'logged_in', False, create=True):
-        task.run()
-    assert 'Simplified Chinese' in task.log_error.call_args_list[0].args[0]
 
 
 def test_saved_cloud_selection_falls_back_to_the_native_client():

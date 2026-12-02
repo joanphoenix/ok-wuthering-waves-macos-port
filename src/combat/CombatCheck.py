@@ -1,17 +1,10 @@
 import re
-import sys
 import time
 
 import cv2
 import numpy as np
 
-if sys.platform == "win32":
-    import win32api
-    _get_cursor_pos = win32api.GetCursorPos
-    _set_cursor_pos = win32api.SetCursorPos
-else:
-    from ok.device.interaction_methods.macos_quartz import get_cursor_pos as _get_cursor_pos, set_cursor_pos as _set_cursor_pos
-
+from src.platform_compat import get_cursor_pos, set_cursor_pos
 from ok import find_boxes_by_name, Logger, calculate_color_percentage, TaskDisabledException
 from ok import find_color_rectangles, get_mask_in_color_range, is_pure_black
 from src import text_white_color
@@ -254,16 +247,16 @@ class CombatCheck(BaseWWTask):
         # With the ChildSession interaction the game runs in a separate session: move()
         # already places that session's cursor, and the host cursor must stay untouched.
         on_host = type(self.executor.interaction).__name__ != 'ChildSessionInteraction'
-        old = _get_cursor_pos() if on_host else None
+        old = get_cursor_pos() if on_host else None
         self.move(levitator.x, levitator.y)
         if on_host:
             abs_pos = self.executor.interaction.capture.get_abs_cords(levitator.x, levitator.y)
-            _set_cursor_pos(abs_pos)
+            set_cursor_pos(abs_pos)
         self.sleep(0.1)
         self.send_key_up(self.key_config.get('Wheel Key'))
         self.sleep(0.2)
         if on_host:
-            _set_cursor_pos(old)
+            set_cursor_pos(old)
         if not self.wait_feature('edge_levitator', threshold=0.6, time_out=1):
             if self.has_char(Roccia):
                 if self.find_one('levitator_roccia', threshold=0.6):

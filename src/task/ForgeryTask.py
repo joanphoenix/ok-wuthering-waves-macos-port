@@ -1,4 +1,3 @@
-import re
 import cv2
 
 from ok import Logger, find_color_rectangles
@@ -6,6 +5,7 @@ from src.task.DomainTask import DomainTask
 from src.task.task_icons import task_icon
 
 logger = Logger.get_logger(__name__)
+
 
 class ForgeryTask(DomainTask):
 
@@ -17,20 +17,15 @@ class ForgeryTask(DomainTask):
         self.group_icon = task_icon('category-daily')
         self.description = 'Farms the selected Forgery Challenge. Must be able to teleport (F2).'
         self.support_schedule_task = True
-        self.structure = [5, 5, 5, 5]
-        self.total_number = sum(self.structure)
         self.default_config = {
-            'Which Forgery Challenge to Farm': 1,
-        }
-        self.config_type['Which Forgery Challenge to Farm'] = {
-            'type': 'int',
-            'min': 1,
-            'max': self.total_number,
+            'Which Forgery Challenge to Farm': 1,  # starts with 1
         }
         self.config_description = {
-            'Which Forgery Challenge to Farm': f'The Forgery Challenge number in the F2 list (1-{self.total_number}).',
+            'Which Forgery Challenge to Farm': 'The Forgery Challenge number in the F2 list.',
         }
         self.stamina_once = 40
+        self.structure = [5, 5, 5, 5]
+        self.total_number = sum(self.structure)
         self.material_mat = None
 
     def run(self):
@@ -44,17 +39,8 @@ class ForgeryTask(DomainTask):
         else:
             must_use = 0
         if config is None:
-            config = self.config or self.default_config
-        raw_serial = config.get('Which Forgery Challenge to Farm', 1)
-        if isinstance(raw_serial, str):
-            match = re.search(r'\d+', raw_serial)
-            serial = int(match.group(0)) if match else 1
-        else:
-            try:
-                serial = int(raw_serial)
-            except (ValueError, TypeError):
-                serial = 1
-        serial = max(1, min(serial, self.total_number))
+            config = self.config
+        serial = config.get('Which Forgery Challenge to Farm', 1)
 
         def teleport_once():
             self.teleport_into_domain(serial, daily)
@@ -78,8 +64,8 @@ class ForgeryTask(DomainTask):
     def teleport_into_domain(self, serial_number, daily=False):
         self.open_boss_book('ningsu')
         self.info_set('Teleport to Forgery Challenge', serial_number - 1)
-        if serial_number < 1 or serial_number > self.total_number:
-            raise IndexError(self.tr('Index out of range (1-{total_number}), got {serial_number}').format(total_number=self.total_number, serial_number=serial_number))
+        if serial_number > self.total_number:
+            raise IndexError(self.tr('Index out of range, max is {total_number}').format(total_number=self.total_number))
         self.click_on_book_target(serial_number, self.total_number, self.structure)
         self.click(0.891, 0.910, after_sleep=1)
         self.click_team_challenge()

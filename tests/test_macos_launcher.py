@@ -14,13 +14,13 @@ def test_failed_install_retries_and_dependency_changes_invalidate_stamp(tmp_path
     (tmp_path / 'ok-script').mkdir()
     (tmp_path / 'ok-script/setup.py').touch()
     (tmp_path / 'main.py').touch()
-    (tmp_path / 'main_web.py').write_text('''
+    (tmp_path / 'main_debug.py').write_text('''
 import json
 import sys
 from pathlib import Path
 from pyappify import standalone
 Path('relaunch.json').write_text(json.dumps(standalone.relaunch_info()))
-Path('web-args.json').write_text(json.dumps(sys.argv[1:]))
+Path('debug-args.json').write_text(json.dumps(sys.argv[1:]))
 ''')
     (tmp_path / 'ok-script/pyproject.toml').write_text('framework')
     (tmp_path / 'pyproject.toml').write_text('app')
@@ -61,29 +61,27 @@ exit 0
     (tmp_path / 'ok-script/pyproject.toml').write_text('changed framework')
     assert launch().returncode == 0
     assert len(log.read_text().splitlines()) == 3
-    assert launch('--web').returncode == 0
-    assert '[default,ocr,qt,web]' in (tmp_path / 'arguments.log').read_text().splitlines()[-1]
-    assert launch('--web').returncode == 0
-    assert len(log.read_text().splitlines()) == 4
+    # A mode flag doesn't change the installed packages, so it doesn't reinstall.
+    assert launch('--debug').returncode == 0
     assert launch().returncode == 0
-    assert len(log.read_text().splitlines()) == 5
+    assert len(log.read_text().splitlines()) == 3
     # The in-app updater installs requirements-macos.txt, so it is part of the stamp.
     (tmp_path / 'requirements-macos.txt').write_text('changed requirements')
     assert launch().returncode == 0
-    assert len(log.read_text().splitlines()) == 6
+    assert len(log.read_text().splitlines()) == 4
 
     # A checkout with only a changed vendored manifest leaves PyAppify's
     # requirements file unchanged. Its recorded restart must still run setup.
-    assert launch('--web', 'example').returncode == 0
-    assert len(log.read_text().splitlines()) == 7
+    assert launch('--debug', 'example').returncode == 0
+    assert len(log.read_text().splitlines()) == 4
     relaunch = json.loads((tmp_path / 'relaunch.json').read_text())
     assert Path(relaunch['argv'][1]).name == 'macos_launch.py'
     (tmp_path / 'ok-script/pyproject.toml').write_text('changed by update')
     restarted = subprocess.run(relaunch['argv'], cwd=relaunch['cwd'], capture_output=True,
                                env=dict(env, PYTHONPATH=relaunch['pythonpath']))
     assert restarted.returncode == 0, restarted.stderr.decode()
-    assert len(log.read_text().splitlines()) == 8
-    assert json.loads((tmp_path / 'web-args.json').read_text()) == ['example']
+    assert len(log.read_text().splitlines()) == 5
+    assert json.loads((tmp_path / 'debug-args.json').read_text()) == ['example']
 
 
 def test_in_app_updater_installs_the_macos_requirements():

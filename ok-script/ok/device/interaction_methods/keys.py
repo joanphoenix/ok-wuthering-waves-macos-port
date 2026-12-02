@@ -44,6 +44,7 @@ else:
         VK_NUMLOCK = 0x90
         VK_SCROLL = 0x91
         VK_SNAPSHOT = 0x2C
+        VK_NUMPAD0 = 0x60
         VK_LWIN = 0x5B
         VK_RWIN = 0x5C
 
@@ -139,6 +140,7 @@ vk_key_dict = {
     'CAPS_LOCK': win32con.VK_CAPITAL,
     'NUMLOCK': win32con.VK_NUMLOCK,
     'NUM_LOCK': win32con.VK_NUMLOCK,
+    **{f'{prefix}{i}': win32con.VK_NUMPAD0 + i for prefix in ('NUM', 'NUMPAD') for i in range(10)},
     'SCROLLLOCK': win32con.VK_SCROLL,
     'SCROLL_LOCK': win32con.VK_SCROLL,
     'PRINTSCREEN': win32con.VK_SNAPSHOT,

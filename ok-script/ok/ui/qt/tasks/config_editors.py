@@ -382,13 +382,6 @@ def config_editor(config_type, config_desc, config, key, value, task):
             return ButtonsEditor(config_desc, key, the_type.get('buttons') or [the_type])
         if resolved == 'mcp_server':
             return McpServerEditor(config_desc, config, key)
-        if resolved in {'int', 'integer', 'spin_box'}:
-            return NumberEditor(config_desc, config, key, the_type)
-        if resolved in {'float', 'double', 'double_spin_box', 'number'}:
-            decimals = 2 if not isinstance(the_type, dict) else the_type.get('decimals', 2)
-            return NumberEditor(config_desc, config, key, the_type, decimals=decimals)
-        if resolved in {'bool', 'boolean', 'switch'}:
-            return SwitchEditor(config_desc, config, key)
         raise ValueError(f'Unknown config type {resolved!r}')
     if isinstance(value, bool):
         return SwitchEditor(config_desc, config, key)

@@ -64,11 +64,6 @@ adb = [
 ocr = [
     "onnxocr-ppocrv6",
 ]
-web = [
-    "fastapi>=0.115.0",
-    "uvicorn[standard]>=0.30.0",
-    "pywebview>=5.4",
-]
 dev = [
     "pytest>=8.0",
     "mypy>=1.10",
@@ -105,11 +100,6 @@ adb = [
 ocr = [
     "onnxocr-ppocrv6",
 ]
-web = [
-    "fastapi>=0.115.0",
-    "uvicorn[standard]>=0.30.0",
-    "pywebview>=5.4",
-]
 dev = [
     "pytest>=8.0",
     "mypy>=1.10",
@@ -130,4 +120,3 @@ exclude = ["tests*", "docs*"]
 
 [tool.setuptools.package-data]
 ok = ["assets/*.png"]
-"ok.ui.web" = ["static/*.html", "static/*.js", "static/*.css", "static/*.png"]
