@@ -44,6 +44,7 @@ else:
         VK_NUMLOCK = 0x90
         VK_SCROLL = 0x91
         VK_SNAPSHOT = 0x2C
+        VK_NUMPAD0 = 0x60
         VK_LWIN = 0x5B
         VK_RWIN = 0x5C
 
