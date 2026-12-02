@@ -3,6 +3,11 @@ import time
 
 from ok.device.capture_methods.base import BaseCaptureMethod
 from ok.device.interaction_methods.base import BaseInteraction
+<<<<<<< ours
+=======
+from ok.device.interaction_methods.drag import perform_drag
+from ok.device.interaction_methods.keys import is_mouse_button, get_mouse_button, XBUTTON1
+>>>>>>> theirs
 from ok.util.logger import Logger
 from ok.util.process import is_admin
 
@@ -145,8 +150,10 @@ class PynputInteraction(BaseInteraction):
         controller.position = (abs_x, abs_y)
 
     def swipe(self, x1, y1, x2, y2, duration, settle_time=0):
+        """Drag with the left button; duration in milliseconds. See interaction_methods.drag."""
         from pynput import mouse
         if not self.clickable():
+<<<<<<< ours
             return
         x1, y1 = self.capture.get_abs_cords(x1, y1)
         x2, y2 = self.capture.get_abs_cords(x2, y2)
@@ -169,6 +176,18 @@ class PynputInteraction(BaseInteraction):
             self.mouse_up()
         if settle_time:
             time.sleep(settle_time)
+=======
+            logger.info(f"window in background, not swipeable")
+            return
+        controller = mouse.Controller()
+
+        def move(x, y):
+            controller.position = self.capture.get_abs_cords(x, y)
+
+        perform_drag(x1, y1, x2, y2, duration / 1000, settle_time=settle_time, move_held=move,
+                     down=lambda x, y: controller.press(mouse.Button.left),
+                     up=lambda x, y: controller.release(mouse.Button.left))
+>>>>>>> theirs
 
     def click(self, x=-1, y=-1, move_back=False, name=None, down_time=0.01, move=False, key="left"):
         from pynput import mouse
