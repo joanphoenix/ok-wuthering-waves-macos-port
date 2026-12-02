@@ -3,6 +3,8 @@ import time
 
 from ok.device.capture_methods.base import BaseCaptureMethod
 from ok.device.interaction_methods.base import BaseInteraction
+from ok.device.interaction_methods.drag import perform_drag
+from ok.device.interaction_methods.keys import is_mouse_button, get_mouse_button, XBUTTON1
 from ok.util.logger import Logger
 from ok.util.process import is_admin
 
@@ -145,30 +147,23 @@ class PynputInteraction(BaseInteraction):
         controller.position = (abs_x, abs_y)
 
     def swipe(self, x1, y1, x2, y2, duration, settle_time=0):
+        """Drag with the left button; duration in milliseconds. See interaction_methods.drag."""
         from pynput import mouse
         if not self.clickable():
+            logger.info("window in background, not swipeable")
             return
-        x1, y1 = self.capture.get_abs_cords(x1, y1)
-        x2, y2 = self.capture.get_abs_cords(x2, y2)
         controller = self._new_mouse_controller()
-        controller.position = (x1, y1)
-        time.sleep(0.1)
-        if not self.clickable():
-            return
-        controller.press(mouse.Button.left)
-        self._held_buttons[mouse.Button.left] = controller
-        try:
-            steps = max(1, int(duration / 100))
-            for i in range(1, steps + 1):
-                if not self.clickable():
-                    return
-                controller.position = (x1 + int(i * (x2 - x1) / steps),
-                                       y1 + int(i * (y2 - y1) / steps))
-                time.sleep(0.01)
-        finally:
-            self.mouse_up()
-        if settle_time:
-            time.sleep(settle_time)
+
+        def move(x, y):
+            controller.position = self.capture.get_abs_cords(x, y)
+
+        def down(x, y):
+            controller.press(mouse.Button.left)
+            self._held_buttons[mouse.Button.left] = controller
+
+        # mouse_up releases the held button even if the drag is cut short.
+        perform_drag(x1, y1, x2, y2, duration / 1000, settle_time=settle_time, move_held=move,
+                     down=down, up=lambda x, y: self.mouse_up())
 
     def click(self, x=-1, y=-1, move_back=False, name=None, down_time=0.01, move=False, key="left"):
         from pynput import mouse

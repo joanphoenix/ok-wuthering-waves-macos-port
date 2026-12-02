@@ -21,6 +21,7 @@ These files don't exist upstream.
 - `ok/device/capture_methods/macos_screencapturekit.py`: streams the game window with ScreenCaptureKit on macOS 14 and later. This is the default and falls back to Quartz when stream frames become stale.
 - `ok/device/capture_methods/macos_quartz.py`: captures the game window with CoreGraphics (Quartz). This is the fallback, and the default on macOS 13.
 - `ok/device/interaction_methods/macos_quartz.py`: sends keyboard and mouse input as Quartz events, and reports a missing Accessibility permission instead of posting silently.
+- `ok/device/interaction_methods/macos_post_message.py`: the macOS `PostMessageInteraction`, backed by Quartz events. `post_message.py` only imports it on macOS, so upstream's Windows class stays untouched.
 - `ok/util/window_macos.py`: finds the game window and tracks its position, size and focus. Focus is read through the Process Manager, because `NSWorkspace` goes stale without a Cocoa run loop, and activation falls back to System Events.
 
 ### Web UI mode
@@ -74,7 +75,7 @@ These modules import `win32api`, `win32gui`, `ctypes.windll`, `winreg` or simila
 
 ### macOS input
 
-- `ok/device/interaction_methods/post_message.py`: on macOS, the default "PostMessage" option is backed by Quartz input.
+- `ok/device/interaction_methods/post_message.py`: imports `win32*` only on Windows, and swaps in the Quartz class on macOS (see `macos_post_message.py`).
 - `ok/device/interaction_methods/pynput.py`: uses native macOS keycodes for the keyboard, checks the input permission for the mouse, and reuses the pressing controller so moves during a hold drag.
 - `ok/device/interaction_methods/keys.py`: defines the Windows key-code constants itself when pywin32 is missing.
 
