@@ -38,8 +38,8 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
         self.support_tasks = ["Tacet Suppression", "Forgery Challenge", "Simulation Challenge", CULTIVATION_TARGET]
         self.default_config = {
             'Which to Farm': self.support_tasks[0],
-            'Which Tacet Suppression to Farm': 1,
-            'Which Forgery Challenge to Farm': 1,
+            'Which Tacet Suppression to Farm': 1,  # starts with 1
+            'Which Forgery Challenge to Farm': 1,  # starts with 1
             'Material Selection': 'Shell Credit',
             'Farm Nightmare Nest for Daily Echo': True,
             USE_ECHO_BOX_FOR_DAILY: False,
@@ -68,16 +68,6 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
                         'Material Selection'],
                     CULTIVATION_TARGET: [],
                 }
-            },
-            'Which Tacet Suppression to Farm': {
-                'type': 'int',
-                'min': 1,
-                'max': 21,
-            },
-            'Which Forgery Challenge to Farm': {
-                'type': 'int',
-                'min': 1,
-                'max': 20,
             },
             'Material Selection': {
                 'type': 'drop_down',
