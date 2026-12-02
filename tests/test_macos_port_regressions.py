@@ -195,14 +195,6 @@ def test_swipe_interrupted_by_focus_loss_releases_once():
     assert quartz.CGEventPostToPid.call_count == 1
 
 
-def test_web_launch_mode_still_resolves():
-    # main_web.py and `run_macos.sh --web` need the web type. Upstream ok-script
-    # dropped it, so a vendored merge can silently break the web launch again.
-    from ok.core.ui_config import resolve_ui_config
-    resolved = resolve_ui_config({'gui': {'type': 'web', 'launch_mode': 'pywebview'}})
-    assert (resolved['type'], resolved['launch_mode']) == ('web', 'pywebview')
-
-
 def test_cloud_game_browser_device_is_not_offered_off_windows():
     from ok.device import DeviceManager as device_manager_module
     manager = device_manager_module.DeviceManager.__new__(device_manager_module.DeviceManager)

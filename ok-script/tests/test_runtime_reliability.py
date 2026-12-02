@@ -38,7 +38,12 @@ def test_interruption_releases_mouse(input_backend, operation):
         calls += 1
         if operation == 'click' or calls == 2:
             raise RuntimeError('interrupted')
-    with patch('ok.device.interaction_methods.pynput.time.sleep', side_effect=interrupted):
+    from ok.device.interaction_methods import pynput as pynput_module
+    real_drag = pynput_module.perform_drag
+    # perform_drag binds time.sleep as a default argument, so inject the interruption through it.
+    with patch('ok.device.interaction_methods.pynput.time.sleep', side_effect=interrupted), \
+            patch.object(pynput_module, 'perform_drag',
+                         side_effect=lambda *a, **k: real_drag(*a, sleep=interrupted, **k)):
         with pytest.raises(RuntimeError):
             if operation == 'click':
                 backend.click()

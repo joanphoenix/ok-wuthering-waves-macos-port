@@ -10,14 +10,13 @@ import sys
 if __name__ == '__main__':
     root = Path(__file__).resolve().parent
     scripts = {
-        '--web': 'main_web.py',
         '--debug': 'main_debug.py',
         '--updater': 'main_updater.py',
     }
     args = sys.argv[1:]
     mode = args[0] if args and args[0] in scripts else None
     # PyAppify replays the original Python command after checkout. Run the same
-    # dependency check on that restart, including the web extras when needed.
+    # dependency check on that restart.
     prepare = ['zsh', str(root / 'run_macos.sh'), '--prepare-only']
     if mode:
         prepare.append(mode)

@@ -25,9 +25,6 @@ shift
 # Publish the fingerprint only after installation succeeds. Interrupted installs
 # retry on the next launch; dependency and launcher changes invalidate it.
 EXTRAS="default,ocr,qt"
-if [[ "${1:-}" == "--web" ]]; then
-    EXTRAS="$EXTRAS,web"
-fi
 INSTALL_STAMP="$SCRIPT_DIR/.venv/.macos-dependencies"
 INSTALL_KEY="$EXTRAS:$(shasum -a 256 run_macos.sh requirements-macos.txt \
     ok-script/setup.py ok-script/pyproject.toml pyproject.toml | shasum -a 256)"

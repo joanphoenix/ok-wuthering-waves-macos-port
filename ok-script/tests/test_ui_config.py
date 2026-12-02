@@ -36,16 +36,10 @@ def test_nested_qt_config_uses_nested_window_size():
     }) == {"type": "qt", "window_size": size}
 
 
-def test_web_gui_resolves_with_launch_mode():
-    # main_web.py and `run_macos.sh --web` depend on the web type resolving.
-    assert resolve_ui_config({"gui": {"type": "web"}}) == {
-        "type": "web", "window_size": DEFAULT_WINDOW_SIZE, "launch_mode": "pywebview",
+def test_nested_qt_defaults_window_size():
+    assert resolve_ui_config({"gui": {"type": "qt"}}) == {
+        "type": "qt", "window_size": DEFAULT_WINDOW_SIZE,
     }
-    assert resolve_ui_config({"gui": {"type": "web", "launch_mode": "server"}})["launch_mode"] == "server"
-
-
-def test_qt_gui_has_no_launch_mode():
-    assert "launch_mode" not in resolve_ui_config({"gui": {"type": "qt", "launch_mode": "server"}})
 
 
 def test_legacy_use_gui_true_means_qt():
@@ -63,7 +57,7 @@ def test_legacy_window_size_is_fallback_for_nested_gui():
     assert resolve_window_size(config) == size
 
 
-@pytest.mark.parametrize("gui", [True, {}, {"type": "other"}, {"type": "web", "launch_mode": "other"}])
+@pytest.mark.parametrize("gui", [True, {}, {"type": "other"}, {"type": "web"}])
 def test_invalid_nested_gui_config_is_rejected(gui):
     with pytest.raises(ValueError):
         resolve_ui_config({"gui": gui})

@@ -24,14 +24,6 @@ These files don't exist upstream.
 - `ok/device/interaction_methods/macos_post_message.py`: the macOS `PostMessageInteraction`, backed by Quartz events. `post_message.py` only imports it on macOS, so upstream's Windows class stays untouched.
 - `ok/util/window_macos.py`: finds the game window and tracks its position, size and focus. Focus is read through the Process Manager, because `NSWorkspace` goes stale without a Cocoa run loop, and activation falls back to System Events.
 
-### Web UI mode
-
-Upstream ok-script 3.0 removed its web interface. This port keeps it for `./run_macos.sh --web` and `main_web.py`.
-
-- `ok/ui/web/` (the whole package) and `ok/task/web.py`: the web server and its task bridge.
-- `web_src/`, `package.json`, `package-lock.json`, `scripts/generate_web_i18n.py`, `scripts/run_python.mjs`: the front end and its build.
-- `tests/test_web_app.py`, `tests/test_web_i18n.py`, `tests/test_web_server.py`, `tests/test_web_task_tabs.py`, `tests/test_web_ui_pages.py`, `tests/test_web_ui_tasks.py`: web UI tests.
-
 ### Tests and tooling
 
 - `tests/conftest.py`: skips Windows-only test modules on other platforms.
@@ -81,7 +73,7 @@ These modules import `win32api`, `win32gui`, `ctypes.windll`, `winreg` or simila
 
 ### macOS runtime behaviour
 
-- `ok/__init__.py`: skips Windows DPI setup, handles a missing Qt translation catalog, and starts the web UI when `gui.type` is `web`.
+- `ok/__init__.py`: skips Windows DPI setup, handles a missing Qt translation catalog.
 - `ok/util/process.py`: single-instance lock with `flock` instead of a Windows mutex.
 - `ok/util/explorer.py`: opens folders in Finder.
 - `ok/notification/system.py`: shows system notifications through macOS instead of the Windows tray API.
@@ -95,13 +87,6 @@ These modules import `win32api`, `win32gui`, `ctypes.windll`, `winreg` or simila
 - `ok/ui/qt/util/app.py`: system font, and reuses an existing `QApplication`.
 - `ok/ui/qt/kit/inputs.py`: works on PySide6 builds without `labelDrawingMode`.
 
-### Web UI mode support in shared code
-
-- `ok/cli.py`: adds the `ok web` command.
-- `ok/core/ui_config.py`: accepts `gui.type: web` and its `launch_mode`.
-- `ok/core/config_schema.py`, `ok/ui/qt/tasks/config_editors.py`: accept the type names that web-style configs use (`integer`, `number`, `boolean` and similar).
-- `ok/core/template_store.py`, `ok/ui/qt/overlay/OverlayWindow.py`: docstrings only.
-
 ### Small fixes
 
 - `ok/feature/FeatureSet.py`: removes the deprecated X-AnyLabeling packed exporter.
@@ -113,17 +98,15 @@ These modules import `win32api`, `win32gui`, `ctypes.windll`, `winreg` or simila
 
 ### Packaging
 
-- `pyproject.toml`: Windows-only dependencies are limited to Windows, PySide6 and the pyobjc frameworks (including ScreenCaptureKit, and Vision for the Korean Abyss prompt) are added for macOS, plus the `web` extra and web package data.
+- `pyproject.toml`: Windows-only dependencies are limited to Windows, PySide6 and the pyobjc frameworks (including ScreenCaptureKit, and Vision for the Korean Abyss prompt) are added for macOS.
 - `setup.py`: the `+macos.1` version.
 - `README.md`: notes on the port.
 
-### Tests changed for macOS or web mode
+### Tests changed for macOS
 
-- `tests/test_cli.py`, `tests/test_headless_imports.py`, `tests/test_ui_config.py`: also cover web mode.
 - `tests/test_executor_jobs.py`: fixes a timing race that failed on macOS CI.
 - `tests/test_task_executor_next_frame.py`: releases the capture lock once `next_frame` is waiting, instead of after a fixed 50 ms that the macOS CI runner sometimes missed.
 - `tests/test_kit.py`: avoids a PySide6 crash on macOS when a temporary widget is collected.
 - `tests/test_shell.py`: allows for the hidden Windows caption buttons.
 - `tests/test_notifications.py`: Windows-only cases are skipped elsewhere.
-- `tests/test_package_metadata.py`: expects the `web` extra.
 - `tests/test_runtime_startup.py`, `tests/test_windows_schedule_target_parse.py`: extra macOS cases.
