@@ -40,10 +40,14 @@ class PynputInteraction(BaseInteraction):
         super().__init__(capture)
         self.hwnd_window = hwnd_window
         self.check_clickable = True
-<<<<<<< ours
         self._held_keys = {}
         self._held_buttons = {}
         self._native_keyboard = None
+        if keep_on_top is None:
+            device_manager = getattr(hwnd_window, 'device_manager', None)
+            keep_on_top = bool(getattr(device_manager, 'in_child_session', False))
+        self.keep_on_top = bool(keep_on_top)
+        self._last_bring_to_front = -self.BRING_TO_FRONT_COOLDOWN
         if sys.platform == 'darwin':
             # Pynput Controller() queries Carbon's keyboard layout. Once Cocoa
             # text input is initialized, that query traps on the combat worker.
@@ -51,14 +55,6 @@ class PynputInteraction(BaseInteraction):
             from ok.device.interaction_methods.macos_quartz import MacOSQuartzInteraction
             self._native_keyboard = MacOSQuartzInteraction(capture, hwnd_window)
         elif not is_admin():
-=======
-        if keep_on_top is None:
-            device_manager = getattr(hwnd_window, 'device_manager', None)
-            keep_on_top = bool(getattr(device_manager, 'in_child_session', False))
-        self.keep_on_top = bool(keep_on_top)
-        self._last_bring_to_front = -self.BRING_TO_FRONT_COOLDOWN
-        if not is_admin():
->>>>>>> theirs
             logger.error(f"You must be an admin to use PynputInteraction")
 
     def _ensure_on_top(self):
