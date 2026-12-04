@@ -40,6 +40,7 @@ These files don't exist upstream.
 These modules import `win32api`, `win32gui`, `ctypes.windll`, `winreg` or similar at import time, or call Windows APIs unconditionally. The patch imports them only on Windows and skips or stubs the call elsewhere.
 
 - `ok/child_session/host.py`: the Windows child-session feature is off on macOS, but the Qt UI still imports this module.
+- `ok/child_session/win_api.py`: imports `winreg` only on Windows, because the child-session UI imports this module on macOS too.
 - `ok/core/screenshot.py`
 - `ok/device/capture_methods/bitblt_utils.py`
 - `ok/device/capture_methods/browser.py`
