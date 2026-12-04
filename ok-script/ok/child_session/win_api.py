@@ -3,8 +3,13 @@
 import ctypes
 import hashlib
 import os
-import winreg
+import sys
 from ctypes import wintypes
+
+if sys.platform == "win32":
+    import winreg
+else:
+    winreg = None
 
 NO_SESSION = 0xFFFFFFFF
 _WTS_CONNECT_STATE = 14
