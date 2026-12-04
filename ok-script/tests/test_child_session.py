@@ -1,3 +1,4 @@
+import os
 import socket
 import unittest
 from unittest.mock import Mock, patch
@@ -373,8 +374,8 @@ class TestDeviceManagerChildSession(unittest.TestCase):
         self.assertEqual(['WGC', 'BitBlt'], manager.available_capture_methods({'device': 'windows'}))
         self.assertEqual(['PostMessage', 'Pynput'], manager.available_interaction_methods({'device': 'windows'}))
         self.assertEqual('WGC', manager.get_preferred_capture())
-        self.assertEqual('PostMessage', manager.get_preferred_interaction())
-        self.assertIs(PostMessageInteraction, manager.win_interaction_class)
+        self.assertEqual('Pynput', manager.get_preferred_interaction())
+        self.assertIs(PynputInteraction, manager.win_interaction_class)
         # Saved config is untouched (temporary change only).
         self.assertEqual('ChildSession', cfg['capture'])
         self.assertEqual('ChildSession', cfg['interaction'])
@@ -386,38 +387,219 @@ class TestDeviceManagerChildSession(unittest.TestCase):
         self.assertEqual(['WGC', 'BitBlt'], cap_names)
         self.assertEqual(0, cap_index)
         self.assertEqual(['PostMessage', 'Pynput'], int_names)
-        self.assertEqual(0, int_index)
+        self.assertEqual(1, int_index)
 
         # Attempting to select ChildSession is ignored.
         manager.set_capture('ChildSession')
         manager.set_interaction('ChildSession')
         manager.start.assert_not_called()
         self.assertEqual('WGC', manager.get_preferred_capture())
-        self.assertEqual('PostMessage', manager.get_preferred_interaction())
+        self.assertEqual('Pynput', manager.get_preferred_interaction())
 
         # Picking another available option stays temporary without mutating saved config.
         manager.set_capture('BitBlt')
-        manager.set_interaction('Pynput')
+        manager.set_interaction('PostMessage')
         self.assertEqual('BitBlt', manager.get_preferred_capture())
-        self.assertEqual('Pynput', manager.get_preferred_interaction())
-        self.assertIs(PynputInteraction, manager.win_interaction_class)
+        self.assertEqual('PostMessage', manager.get_preferred_interaction())
+        self.assertIs(PostMessageInteraction, manager.win_interaction_class)
         self.assertEqual('ChildSession', cfg['capture'])
         self.assertEqual('ChildSession', cfg['interaction'])
         self.assertEqual([], writes)
 
     def test_app_in_child_session_resets_non_default_saved_selection_temporarily(self):
-        from ok.device.interaction import PostMessageInteraction
+        from ok.device.interaction import PynputInteraction
 
-        saved = {'preferred': 'pc', 'capture': 'BitBlt', 'interaction': 'Pynput'}
+        saved = {'preferred': 'pc', 'capture': 'BitBlt', 'interaction': 'PostMessage'}
         manager, cfg, writes = self._init_manager(saved, in_child=True)
         manager.device_dict = {'pc': {'device': 'windows'}}
 
         self.assertEqual('WGC', manager.get_preferred_capture())
-        self.assertEqual('PostMessage', manager.get_preferred_interaction())
-        self.assertIs(PostMessageInteraction, manager.win_interaction_class)
+        self.assertEqual('Pynput', manager.get_preferred_interaction())
+        self.assertIs(PynputInteraction, manager.win_interaction_class)
         self.assertEqual('BitBlt', cfg['capture'])
-        self.assertEqual('Pynput', cfg['interaction'])
+        self.assertEqual('PostMessage', cfg['interaction'])
         self.assertEqual([], writes)
+
+    def test_app_in_child_session_adds_pynput_when_not_configured(self):
+        from ok.device.interaction import PynputInteraction
+
+        app_cfg = {
+            'windows': {
+                'exe': ['Game.exe'],
+                'capture_method': ['WGC', 'BitBlt'],
+                'interaction': 'PostMessage',
+            },
+        }
+        saved = {'preferred': 'pc', 'capture': 'WGC', 'interaction': 'PostMessage'}
+        manager, cfg, writes = self._init_manager(saved, in_child=True, app_config=app_cfg)
+        manager.device_dict = {'pc': {'device': 'windows'}}
+
+        self.assertEqual(['PostMessage', 'Pynput'], manager.available_interaction_methods({'device': 'windows'}))
+        self.assertEqual('Pynput', manager.get_preferred_interaction())
+        self.assertIs(PynputInteraction, manager.win_interaction_class)
+        self.assertEqual('PostMessage', cfg['interaction'])
+        self.assertEqual([], writes)
+
+    def test_pynput_interaction_keeps_game_on_top_in_child_session(self):
+        from ok.device.interaction_methods.pynput import PynputInteraction
+
+        state = {'foreground': False}
+        hwnd = Mock()
+        hwnd.exists = True
+        hwnd.device_manager = Mock(in_child_session=True)
+        hwnd.is_foreground.side_effect = lambda: state['foreground']
+
+        def bring_front():
+            state['foreground'] = True
+            return True
+
+        hwnd.bring_to_front.side_effect = bring_front
+
+        with patch('ok.device.interaction_methods.pynput.is_admin', return_value=True):
+            interaction = PynputInteraction(Mock(), hwnd)
+
+        self.assertTrue(interaction.keep_on_top)
+        self.assertTrue(interaction.should_capture())
+        hwnd.bring_to_front.assert_called_once()
+
+        # Already foreground: no extra bring_to_front call.
+        self.assertTrue(interaction.clickable())
+        hwnd.bring_to_front.assert_called_once()
+
+        # Outside a child session, clickable() does not steal focus.
+        hwnd_host = Mock()
+        hwnd_host.exists = True
+        hwnd_host.device_manager = Mock(in_child_session=False)
+        hwnd_host.is_foreground.return_value = False
+        with patch('ok.device.interaction_methods.pynput.is_admin', return_value=True):
+            host_interaction = PynputInteraction(Mock(), hwnd_host)
+        self.assertFalse(host_interaction.keep_on_top)
+        self.assertFalse(host_interaction.clickable())
+        hwnd_host.bring_to_front.assert_not_called()
+
+    def test_pynput_interaction_throttles_failed_bring_to_front(self):
+        from ok.device.interaction_methods.pynput import PynputInteraction
+
+        hwnd = Mock()
+        hwnd.exists = True
+        hwnd.device_manager = Mock(in_child_session=True)
+        hwnd.is_foreground.return_value = False
+        hwnd.bring_to_front.return_value = False
+
+        with patch('ok.device.interaction_methods.pynput.is_admin', return_value=True), \
+                patch('ok.device.interaction_methods.pynput.time.monotonic', side_effect=[10.0, 10.1, 10.6]):
+            interaction = PynputInteraction(Mock(), hwnd)
+            self.assertFalse(interaction.clickable())
+            self.assertFalse(interaction.clickable())
+            self.assertFalse(interaction.clickable())
+
+        self.assertEqual(2, hwnd.bring_to_front.call_count)
+
+    def test_hwnd_window_keeps_game_on_top_in_child_session_while_active(self):
+        import time
+        from ok.device.capture_methods.hwnd_window import HwndWindow
+
+        def make_window(in_child=True, device_kind='windows', paused=False, current_job=None):
+            win = HwndWindow.__new__(HwndWindow)
+            win.title = 'Game'
+            win.exe_names = ['Game.exe']
+            win.frame_width = 0
+            win.frame_height = 0
+            win.player_id = -1
+            win.hwnd_class = None
+            win.top_hwnd_class = None
+            win.hwnd = 100
+            win.top_hwnd = 100
+            win.hwnds = [(100, 'Game', 0, 0, 0, 0, 1280, 720)]
+            win.visible = False
+            win.exists = True
+            win.x = 0
+            win.y = 0
+            win.window_width = 1280
+            win.window_height = 720
+            win.client_width = 1280
+            win.client_height = 720
+            win.width = 1280
+            win.height = 720
+            win.scaling = 1.0
+            win.frame_aspect_ratio = 0
+            win.real_x_offset = 0
+            win.real_y_offset = 0
+            win.real_width = 1280
+            win.real_height = 720
+            win.pos_valid = True
+            win.monitors_bounds = [(0, 0, 1920, 1080)]
+            win.visible_monitors = []
+            win.last_mute_check = time.time()
+            win.to_handle_mute = False
+            win.mute_option = {}
+            win.global_config = Mock()
+            win._hwnd_title = ''
+            win._last_keep_on_top = -1.0
+            dm = Mock()
+            dm.in_child_session = in_child
+            dm.capture_method = None
+            dm.config = {'selected_exe': '', 'selected_hwnd': 0}
+            dm.get_preferred_device.return_value = {'device': device_kind}
+            dm.executor = Mock(paused=paused, current_job=current_job, current_task=None)
+            win.device_manager = dm
+            return win
+
+        win = make_window(in_child=True, device_kind='windows', paused=False)
+        state = {'fg': False}
+        win.is_foreground = Mock(side_effect=lambda: state['fg'])
+
+        def fake_front():
+            state['fg'] = True
+            return True
+
+        win.bring_to_front = Mock(side_effect=fake_front)
+
+        with patch('ok.device.capture_methods.hwnd_window.find_hwnd',
+                   return_value=('Game', 100, 'Game.exe', 0, 0, 1280, 720, [(100, 'Game', 0, 0, 0, 0, 1280, 720)])), \
+                patch('ok.device.capture_methods.hwnd_window.win32gui.IsWindow', return_value=True), \
+                patch('ok.device.capture_methods.hwnd_window.get_window_bounds',
+                      return_value=(0, 0, 1280, 720, 1280, 720, 1.0)), \
+                patch('ok.device.capture_methods.hwnd_window.communicate'):
+            win.do_update_window_size()
+
+        win.bring_to_front.assert_called_once()
+        self.assertTrue(win.visible)
+
+        # When paused (and no job), do not steal focus from the UI.
+        paused_win = make_window(in_child=True, device_kind='windows', paused=True)
+        self.assertFalse(paused_win._should_keep_on_top())
+
+        # When paused but running an active job, keep on top.
+        job_win = make_window(in_child=True, device_kind='windows', paused=True, current_job=object())
+        self.assertTrue(job_win._should_keep_on_top())
+
+        # Outside a child session or for non-Windows devices, do not keep on top.
+        self.assertFalse(make_window(in_child=False, device_kind='windows', paused=False)._should_keep_on_top())
+        self.assertFalse(make_window(in_child=True, device_kind='adb', paused=False)._should_keep_on_top())
+
+    def test_hwnd_window_activate_falls_back_when_set_foreground_fails(self):
+        from ok.device.capture_methods.hwnd_window import HwndWindow
+
+        win = HwndWindow.__new__(HwndWindow)
+        win.hwnd = 100
+        win.top_hwnd = 100
+        win.hwnds = []
+        win.is_foreground = Mock(return_value=False)
+
+        with patch('ok.device.capture_methods.hwnd_window.win32gui.IsWindow', return_value=True), \
+                patch('ok.device.capture_methods.hwnd_window.win32gui.IsIconic', return_value=False), \
+                patch('ok.device.capture_methods.hwnd_window.win32gui.BringWindowToTop') as bring_top, \
+                patch('ok.device.capture_methods.hwnd_window.win32gui.SetForegroundWindow',
+                      side_effect=[RuntimeError('denied'), None]) as set_fg, \
+                patch('ok.device.capture_methods.hwnd_window.win32gui.SetWindowPos') as set_pos, \
+                patch('ok.device.capture_methods.hwnd_window.win32api.keybd_event') as keybd:
+            self.assertTrue(win.bring_to_front())
+
+        self.assertEqual(2, set_fg.call_count)
+        self.assertEqual(2, bring_top.call_count)
+        self.assertEqual(2, set_pos.call_count)
+        self.assertEqual(2, keybd.call_count)
 
     def test_app_outside_child_session_keeps_child_session_enabled(self):
         from ok.device.interaction_methods.child_session import ChildSessionInteraction
@@ -978,9 +1160,12 @@ class TestRdpViewOverlayClipping(unittest.TestCase):
         with patch('ok.child_session.host.settings', return_value={}), \
                 patch('ok.child_session.host.sync_agent_config'), \
                 patch('ok.child_session.host.install_autostart'), \
+                patch('ok.child_session.host.remove_autostart'), \
+                patch('ok.child_session.host.StartupAppsLogonGuard'), \
                 patch('ok.child_session.win_api.is_enabled', return_value=True), \
                 patch('ok.child_session.win_api.child_session_id', return_value=None), \
                 patch('ok.child_session.credentials.load', return_value=None), \
+                patch('ok.child_session.credentials.load_for_connect', return_value=None), \
                 patch('ok.child_session.credentials.forget'), \
                 patch('ok.ui.qt.child_session.child_session_tab._ensure_own_audio_muted'), \
                 patch('ok.ui.qt.child_session.child_session_tab.ChildSessionTab.refresh'):
@@ -1049,11 +1234,11 @@ class TestRdpViewOverlayClipping(unittest.TestCase):
 
                 def fake_ask():
                     calls.append(True)
-                    tab.start_session()
+                    tab.start_session(ask_password=True)
                     return None
 
                 with patch.object(tab, '_ask_password', side_effect=fake_ask):
-                    tab.start_session()
+                    tab.start_session(ask_password=True)
                 self.assertEqual([True], calls)
             finally:
                 tab.dispose()
@@ -1076,9 +1261,13 @@ class TestRdpViewOverlayClipping(unittest.TestCase):
                 patch('ok.child_session.host.settings', return_value={'auto_connect': True}), \
                 patch('ok.child_session.host.sync_agent_config'), \
                 patch('ok.child_session.host.install_autostart'), \
+                patch('ok.child_session.host.remove_autostart'), \
+                patch('ok.child_session.host.StartupAppsLogonGuard'), \
                 patch('ok.child_session.win_api.is_enabled', return_value=True), \
                 patch('ok.child_session.win_api.child_session_id', return_value=None), \
+                patch('ok.child_session.win_api.ensure_localhost_rdp_cert_trusted', return_value=True), \
                 patch('ok.child_session.credentials.load', return_value=('user', 'pass')), \
+                patch('ok.child_session.credentials.load_for_connect', return_value=('user', 'pass')), \
                 patch('ok.ui.qt.child_session.child_session_tab._ensure_own_audio_muted'), \
                 patch('ok.ui.qt.child_session.child_session_tab.ChildSessionTab._collect_status'):
             tab = ChildSessionTab({'child_session': {'resolution': (1920, 1080)}, 'windows': {'exe': 'g.exe'}}, dm)
@@ -1111,6 +1300,131 @@ class TestRdpViewOverlayClipping(unittest.TestCase):
                 window.close()
                 window.deleteLater()
                 QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+    def test_passwordless_connect_skips_credentials_and_pretrusts_cert(self):
+        window, _container, view = self._make_host()
+        stack, _user32, rdp = self._stub_rdp_backend()
+        with stack, patch('ok.child_session.win_api.ensure_localhost_rdp_cert_trusted', return_value=True) as trust:
+            view.connect_session(1920, 1080)
+        trust.assert_called_once()
+        rdp.Connect.assert_called_once()
+        self.assertEqual(0, rdp.AdvancedSettings9.AuthenticationLevel)
+        self.assertFalse(hasattr(rdp, 'UserName'))
+        self.assertFalse(hasattr(rdp.AdvancedSettings9, 'ClearTextPassword'))
+
+    def test_connect_splits_domain_and_username(self):
+        window, _container, view = self._make_host()
+        stack, _user32, rdp = self._stub_rdp_backend()
+        with stack, patch('ok.child_session.win_api.ensure_localhost_rdp_cert_trusted', return_value=True):
+            view.connect_session(1920, 1080, r'MicrosoftAccount\user@example.com', 'secret')
+        self.assertEqual('MicrosoftAccount', rdp.Domain)
+        self.assertEqual('user@example.com', rdp.UserName)
+        self.assertEqual('secret', rdp.AdvancedSettings9.ClearTextPassword)
+
+    def test_start_session_tries_passwordless_first_and_offers_password_on_failure(self):
+        from PySide6.QtCore import QEvent
+        from PySide6.QtWidgets import QApplication, QVBoxLayout, QWidget
+        from ok.ui.qt.child_session.child_session_tab import ChildSessionTab
+
+        dm = Mock()
+        dm.get_preferred_device.return_value = None
+        dm.child_session_client.return_value.try_call.return_value = None
+        rdp_stack, _user32, rdp = self._stub_rdp_backend()
+        with rdp_stack, \
+                patch('ok.child_session.host.settings', return_value={}), \
+                patch('ok.child_session.host.sync_agent_config'), \
+                patch('ok.child_session.host.remove_autostart') as remove_auto, \
+                patch('ok.child_session.host.StartupAppsLogonGuard') as guard_cls, \
+                patch('ok.child_session.win_api.is_enabled', return_value=True), \
+                patch('ok.child_session.win_api.ensure_localhost_rdp_cert_trusted', return_value=True), \
+                patch('ok.child_session.credentials.load_for_connect', return_value=None), \
+                patch('ok.ui.qt.child_session.child_session_tab._ensure_own_audio_muted'), \
+                patch('ok.ui.qt.child_session.child_session_tab.ChildSessionTab.refresh'):
+            window = QWidget()
+            layout = QVBoxLayout(window)
+            tab = ChildSessionTab({'child_session': {'resolution': (1920, 1080)}, 'windows': {'exe': 'g.exe'}}, dm)
+            layout.addWidget(tab)
+            try:
+                window.show()
+                QApplication.processEvents()
+                with patch.object(tab, '_ask_password') as ask:
+                    tab.start_session()
+                ask.assert_not_called()
+                remove_auto.assert_called_once_with(tab.project)
+                guard_cls.assert_called_once()
+                rdp.Connect.assert_called_once()
+                self.assertTrue(tab._tried_passwordless)
+                self.assertFalse(tab._used_saved_password)
+
+                tab._on_disconnected(2055)
+                self.assertIsNotNone(tab._error_toast)
+                self.assertTrue(tab._error_toast.isVisible())
+                guard_cls.return_value.restore.assert_called_once()
+            finally:
+                tab.dispose()
+                window.close()
+                window.deleteLater()
+                QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
+class TestChildSessionLauncher(unittest.TestCase):
+    def test_build_system_task_xml_uses_system_principal_and_escapes(self):
+        from ok.child_session import launcher
+        xml = launcher._build_system_task_xml(
+            r'C:\Python\pythonw.exe',
+            r'"E:\proj\agent.py" --launch-in-session 5 --project "E:\a&b"',
+            r'E:\a&b',
+        )
+        self.assertIn('<UserId>S-1-5-18</UserId>', xml)
+        self.assertIn('<RunLevel>HighestAvailable</RunLevel>', xml)
+        self.assertIn('E:\\a&amp;b', xml)
+
+    def test_launch_agent_in_session_routes_by_elevation(self):
+        from ok.child_session import launcher
+        with patch.object(launcher, 'launch_in_session', return_value=(True, 123, 'direct ok')), \
+                patch.object(launcher, 'launch_via_system_task') as sys_task, \
+                patch.object(launcher, '_launch_via_host_uac') as host_uac:
+            ok, msg = launcher.launch_agent_in_session(5, r'E:\proj', elevate=True)
+        self.assertTrue(ok)
+        self.assertEqual('direct ok', msg)
+        sys_task.assert_not_called()
+        host_uac.assert_not_called()
+
+        with patch.object(launcher, 'launch_in_session', return_value=(False, 0, 'denied')), \
+                patch('ok.child_session.win_api.is_elevated', return_value=True), \
+                patch.object(launcher, 'launch_via_system_task', return_value=(True, 'sys ok')) as sys_task, \
+                patch.object(launcher, '_launch_via_host_uac') as host_uac:
+            ok, msg = launcher.launch_agent_in_session(5, r'E:\proj', elevate=True)
+        self.assertTrue(ok)
+        self.assertEqual('sys ok', msg)
+        sys_task.assert_called_once_with(5, r'E:\proj', elevate=True)
+        host_uac.assert_not_called()
+
+        with patch.object(launcher, 'launch_in_session', return_value=(False, 0, 'denied')), \
+                patch('ok.child_session.win_api.is_elevated', return_value=False), \
+                patch.object(launcher, '_launch_via_host_uac', return_value=(True, 'uac ok')) as host_uac:
+            ok, msg = launcher.launch_agent_in_session(5, r'E:\proj', elevate=False)
+        self.assertTrue(ok)
+        self.assertEqual('uac ok', msg)
+        host_uac.assert_called_once_with(5, r'E:\proj', elevate=False)
+
+    def test_credentials_load_for_connect_falls_back_to_termsrv(self):
+        from ok.child_session import credentials
+
+        def fake_read(target):
+            return ('LOCAL\\alice', 'pw') if target == 'TERMSRV/localhost' else None
+
+        with patch.object(credentials, '_read_target', side_effect=fake_read):
+            self.assertEqual(('LOCAL\\alice', 'pw'), credentials.load_for_connect())
+
+    def test_agent_cli_launch_helper_mode(self):
+        from ok.child_session import agent
+        with patch('ok.child_session.agent._boot_log'), \
+                patch('ok.child_session.agent._bootstrap'), \
+                patch('ok.child_session.launcher.launch_via_system_task', return_value=(True, 'ok')) as run_sys:
+            rc = agent.main(['--project', r'E:\proj', '--launch-helper', '9', '--no-elevate'])
+        self.assertEqual(0, rc)
+        run_sys.assert_called_once_with(9, os.path.abspath(r'E:\proj'), elevate=False)
 
 
 if __name__ == '__main__':
