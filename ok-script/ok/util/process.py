@@ -13,15 +13,10 @@ import tempfile
 import threading
 import time
 import traceback
-if sys.platform == "win32":
-    from ctypes import wintypes
-else:
-    import fcntl
-    wintypes = None
-
 import psutil
 
 from ok.util.logger import Logger
+from ok.util.os_support import IS_WINDOWS
 
 logger = Logger.get_logger(__name__)
 
@@ -39,9 +34,10 @@ def is_admin():
     if sys.platform != "win32":
         return True
     try:
-        # Only Windows users with admin privileges can read the C drive directly
-        return ctypes.windll.shell32.IsUserAnAdmin()
-    except:
+        if IS_WINDOWS:
+            return ctypes.windll.shell32.IsUserAnAdmin()
+        return os.geteuid() == 0
+    except Exception:
         return False
 
 
@@ -268,17 +264,50 @@ def _terminate_previous_instances(owner_file, replace_console=False):
     return terminated
 
 
+def _try_create_instance_lock(name):
+    """Return a handle that owns the named instance lock, or None while another process holds it."""
+    if IS_WINDOWS:
+        from ctypes import wintypes
+        create_mutex = ctypes.windll.kernel32.CreateMutexW
+        create_mutex.argtypes = [wintypes.LPVOID, ctypes.c_int, wintypes.LPCWSTR]
+        create_mutex.restype = ctypes.c_void_p
+        get_last_error = ctypes.windll.kernel32.GetLastError
+        get_last_error.argtypes = []
+        get_last_error.restype = ctypes.c_ulong
+        error_already_exists = 183
+        mutex = create_mutex(0, False, name)
+        if not mutex:
+            raise ctypes.WinError()
+        if get_last_error() == error_already_exists:
+            # A contender's handle also keeps the named kernel object alive.
+            # Close it, otherwise this process prevents its own recovery.
+            ctypes.windll.kernel32.CloseHandle(mutex)
+            return None
+        return mutex
+    import fcntl
+    fd = os.open(os.path.join(tempfile.gettempdir(), f'ok-script-{name}.lock'), os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        os.close(fd)
+        return None
+    return fd
+
+
+def _close_instance_lock(handle):
+    try:
+        if IS_WINDOWS:
+            ctypes.windll.kernel32.CloseHandle(handle)
+        else:
+            os.close(handle)
+    except (AttributeError, OSError):
+        pass
+
+
 def _release_mutex():
     global _mutex_handle, _mutex_owner_file
     if _mutex_handle:
-        try:
-            if sys.platform == "win32":
-                ctypes.windll.kernel32.CloseHandle(_mutex_handle)
-            elif hasattr(_mutex_handle, "close"):
-                fcntl.flock(_mutex_handle.fileno(), fcntl.LOCK_UN)
-                _mutex_handle.close()
-        except (AttributeError, OSError, ValueError):
-            pass
+        _close_instance_lock(_mutex_handle)
         _mutex_handle = None
     if _mutex_owner_file and _read_owner_pid(_mutex_owner_file) == os.getpid():
         try:
@@ -305,77 +334,28 @@ def _retain_mutex(handle, owner_file, gui=False):
         _mutex_cleanup_registered = True
 
 
-def _check_posix_mutex(wait_time, gui=False):
-    """macOS port: hold an flock on a per-project lock file instead of a Win32 mutex."""
-    mutex_name = hashlib.md5(os.getcwd().encode()).hexdigest()
-    owner_file = os.path.join(tempfile.gettempdir(), f'ok-script-{mutex_name}.pid')
-    lock_path = os.path.join(tempfile.gettempdir(), f'ok-script-{mutex_name}.lock')
-
-    def try_acquire():
-        handle = open(lock_path, 'a+')
-        try:
-            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError:
-            handle.close()
-            return False
-        _retain_mutex(handle, owner_file, gui=gui)
-        return True
-
-    deadline = time.monotonic() + max(0, wait_time)
-    while True:
-        if try_acquire():
-            return True
-        if time.monotonic() >= deadline:
-            break
-        time.sleep(0.25)
-    logger.error('Another instance is running. Close it before launching again.')
-    return False
-
-
 def check_mutex(wait_time=5, kill_wait_time=3, gui=False):
     """Acquire this project's instance lock, replacing its console owner for GUI startup."""
     if _mutex_handle:
         return True
-    if sys.platform != "win32":
-        return _check_posix_mutex(wait_time, gui)
-    _LPSECURITY_ATTRIBUTES = wintypes.LPVOID
-    _BOOL = ctypes.c_int
-    _DWORD = ctypes.c_ulong
-    _HANDLE = ctypes.c_void_p
-    _CreateMutex = ctypes.windll.kernel32.CreateMutexW
-    _CreateMutex.argtypes = [_LPSECURITY_ATTRIBUTES, _BOOL, wintypes.LPCWSTR]
-    _CreateMutex.restype = _HANDLE
-    _GetLastError = ctypes.windll.kernel32.GetLastError
-    _GetLastError.argtypes = []
-    _GetLastError.restype = _DWORD
-    _ERROR_ALREADY_EXISTS = 183
     path = os.getcwd()
     # Try to create a named mutex
     mutex_name = hashlib.md5(path.encode()).hexdigest()
     owner_file = os.path.join(tempfile.gettempdir(), f'ok-script-{mutex_name}.pid')
-    mutex = _CreateMutex(0, False, mutex_name)
-    if not mutex:
-        raise ctypes.WinError()
-    already_exists = _GetLastError() == _ERROR_ALREADY_EXISTS
+    mutex = _try_create_instance_lock(mutex_name)
     logger.info(f'_CreateMutex {mutex_name}')
     # Check if the mutex already exists
-    if already_exists:
+    if mutex is None:
         logger.error(
             f'Another instance of this application is already running {mutex_name}. Waiting for it to disappear.')
         print(f"Another instance of this application is already running. {mutex_name}")
-        # A contender's handle also keeps the named kernel object alive. Close
-        # it before polling, otherwise this process prevents its own recovery.
-        ctypes.windll.kernel32.CloseHandle(mutex)
 
         def try_acquire():
-            temp_mutex = _CreateMutex(0, False, mutex_name)
-            if not temp_mutex:
-                raise ctypes.WinError()
-            if _GetLastError() != _ERROR_ALREADY_EXISTS:
+            temp_mutex = _try_create_instance_lock(mutex_name)
+            if temp_mutex is not None:
                 _retain_mutex(temp_mutex, owner_file, gui=gui)
                 logger.info(f"Mutex {mutex_name} disappeared. Proceeding.")
                 return True
-            ctypes.windll.kernel32.CloseHandle(temp_mutex)
             return False
 
         if gui:
@@ -406,9 +386,8 @@ def check_mutex(wait_time=5, kill_wait_time=3, gui=False):
 
 
 def restart_as_admin():
-    if sys.platform != "win32":
+    if not IS_WINDOWS:
         return
-    import ctypes
     if ctypes.windll.shell32.IsUserAnAdmin() == 0:
         import sys as _sys
         ctypes.windll.shell32.ShellExecuteW(None, "runas", _sys.executable, " ".join(_sys.argv), None, 0)
@@ -416,7 +395,7 @@ def restart_as_admin():
 
 
 def all_pids() -> list[int]:
-    if sys.platform != "win32":
+    if not IS_WINDOWS:
         return psutil.pids()
     pidbuffer = 512
     bytes_written = ctypes.c_uint32()
@@ -502,12 +481,14 @@ def execute(game_cmd: str, arguments=None, start_method=WINDOWS_START_METHOD_STA
         if '://' in game_cmd:
             try:
                 logger.info(f'try execute url {game_cmd}')
-                if sys.platform == "win32":
+                if IS_WINDOWS:
                     os.startfile(game_cmd)
                 elif sys.platform == "darwin":
+                    # macOS port: `open` hands custom URL schemes to the registered app.
                     subprocess.Popen(["open", game_cmd])
                 else:
-                    subprocess.Popen(["xdg-open", game_cmd])
+                    import webbrowser
+                    webbrowser.open(game_cmd)
                 return True
             except Exception as e:
                 logger.error('execute error', e)
@@ -518,23 +499,24 @@ def execute(game_cmd: str, arguments=None, start_method=WINDOWS_START_METHOD_STA
                     logger.info(f'try execute {game_cmd} {arguments} with {start_method}')
                     working_dir = os.path.dirname(game_path)
 
-                    if sys.platform != "win32":
+                    if not IS_WINDOWS:
+                        import shlex
+                        _, args_part = _split_game_command(game_cmd, game_path, arguments)
+                        app_bundle = None
                         if game_path.endswith(".app"):
-                            cmd_list = ["open", "-a", game_path]
-                            if arguments:
-                                cmd_list.extend(["--args", str(arguments)])
-                            subprocess.Popen(cmd_list)
+                            app_bundle = game_path
                         elif ".app/Contents/MacOS/" in game_path:
                             app_bundle = game_path.split(".app/Contents/MacOS/")[0] + ".app"
+                        if app_bundle:
+                            # macOS port: an .app bundle is a folder, so launch it through `open`.
                             cmd_list = ["open", "-a", app_bundle]
-                            if arguments:
-                                cmd_list.extend(["--args", str(arguments)])
+                            if args_part:
+                                cmd_list.extend(["--args", *shlex.split(args_part)])
                             subprocess.Popen(cmd_list)
                         else:
-                            cmd_list = [game_path]
-                            if arguments:
-                                cmd_list.append(str(arguments))
-                            subprocess.Popen(cmd_list, cwd=working_dir)
+                            subprocess.Popen([game_path, *shlex.split(args_part)], cwd=working_dir,
+                                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                             start_new_session=True)
                         return True
 
                     if start_method == WINDOWS_START_METHOD_OS_STARTFILE:
@@ -788,6 +770,9 @@ def create_shortcut(exe_path=None, shortcut_name_post=None, description=None, ta
         target_path:  Optional. The full path to the Start Menu location.
                           If None, uses the current user's Start Menu.
     """
+    if not IS_WINDOWS:
+        logger.warning('create_shortcut is only implemented on Windows')
+        return False
     if not exe_path:
         cwd = os.getcwd()
         pattern = os.path.join(cwd, "ok*.exe")  # Construct the search pattern
@@ -842,5 +827,6 @@ def create_shortcut(exe_path=None, shortcut_name_post=None, description=None, ta
 
 def prevent_sleeping(yes=True):
     # Prevent the system from sleeping
-    if sys.platform == "win32":
-        ctypes.windll.kernel32.SetThreadExecutionState(0x80000002 if yes else 0x80000000)
+    if not IS_WINDOWS:
+        return
+    ctypes.windll.kernel32.SetThreadExecutionState(0x80000002 if yes else 0x80000000)

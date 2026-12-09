@@ -1,10 +1,6 @@
-import sys
 from enum import IntEnum
 
-if sys.platform == "win32":
-    import win32gui
-else:
-    win32gui = None
+from ok.util.os_support import IS_WINDOWS
 
 class ImageShape(IntEnum):
     Y = 0
@@ -39,6 +35,7 @@ def is_digit(value: str | int | None):
 def is_valid_hwnd(hwnd: int):
     if not hwnd:
         return False
-    if sys.platform == "win32":
+    if IS_WINDOWS:
+        import win32gui
         return bool(win32gui.IsWindow(hwnd) and win32gui.GetWindowText(hwnd))
     return True
