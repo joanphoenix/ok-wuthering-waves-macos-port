@@ -1,58 +1,92 @@
 # ok-wuthering-waves-macos-port
 
-A macOS Apple Silicon port of [ok-wuthering-waves](https://github.com/ok-oldking/ok-wuthering-waves), an image-recognition automation tool for *Wuthering Waves*, built with [ok-script](https://github.com/ok-oldking/ok-script).
+A macOS (Apple Silicon) port of [ok-wuthering-waves](https://github.com/ok-oldking/ok-wuthering-waves), the image-recognition automation tool for *Wuthering Waves*, built on [ok-script](https://github.com/ok-oldking/ok-script). It runs against the native macOS game client.
 
-This fork tracks upstream [v3.8.24](https://github.com/ok-oldking/ok-wuthering-waves/releases/tag/v3.8.24) and includes a vendored **ok-script 3.0.23**: the official release plus the macOS changes listed in [ok-script/MACOS_PATCHES.md](ok-script/MACOS_PATCHES.md). macOS screen capture, input, game discovery, and UI adaptations are maintained in this repository.
+| Version | |
+| --- | --- |
+| Upstream release | [v3.8.24](https://github.com/ok-oldking/ok-wuthering-waves/releases/tag/v3.8.24) |
+| Vendored engine | **ok-script 3.0.23**, plus the macOS changes in [ok-script/MACOS_PATCHES.md](ok-script/MACOS_PATCHES.md) |
+| Recorded in | [`.github/upstream.json`](.github/upstream.json), which the sync tooling keeps up to date |
+
+> [!WARNING]
+> As upstream says on the app's About page: this software is free and open source, meant for personal use only, and using it can get your game account banned. Use it only if you accept that risk. If anyone charged you for it, ask for a refund.
+
+## Contents
+
+- [What's different from upstream](#whats-different-from-upstream)
+- [Features](#features)
+- [Requirements](#requirements)
+- [Quick start](#quick-start)
+- [macOS permissions](#macos-permissions)
+- [Launch modes](#launch-modes)
+- [How it works on macOS](#how-it-works-on-macos)
+- [Troubleshooting](#troubleshooting)
+- [Updating](#updating)
+- [How upstream syncing works](#how-upstream-syncing-works)
+- [Development](#development)
+- [License and credits](#license-and-credits)
+
+## What's different from upstream
+
+Upstream targets Windows. This fork keeps upstream's tasks and game logic and adds a macOS layer:
+
+- **Capture:** ScreenCaptureKit on macOS 14 and later, with CoreGraphics (Quartz) window capture as the fallback, instead of Windows Graphics Capture and BitBlt.
+- **Input:** keyboard and mouse input sent as Quartz events, instead of Win32 messages.
+- **Game discovery:** finds the native `Wuthering Waves.app` and its `Client-Mac-Shipping` process.
+- **Echo detection:** uses ONNX Runtime (CoreML when available, otherwise CPU). Upstream's Windows setup uses OpenVINO.
+- **Screen shapes:** besides 16:9, accepts 16:10 and other MacBook display ratios for most tasks.
+- **Launcher:** `run_macos.sh` sets up a Python 3.12 virtual environment and installs [requirements-macos.txt](requirements-macos.txt). Upstream's `requirements.txt` is the Windows lock file and does not install on a Mac.
+- **Single instance:** opening the tool a second time leaves the running copy alone. Upstream on Windows replaces it.
+- **Not available on macOS:** Windows-only features such as the child-session (Remote Desktop) mode, the Windows 11 cloud-game device, Task Scheduler scheduling, and the Auto HDR and GPU driver checks.
+
+Every changed ok-script file is listed in [MACOS_PATCHES.md](ok-script/MACOS_PATCHES.md), and CI checks that the list is complete.
 
 ## Features
 
-- **Combat and exploration:** automatic combat, item pickup, dialogue skipping, login, and fast travel tasks.
-- **Daily activities and farming:** daily tasks, Echo farming, Nightmare Nests, Tacet Fields, Forgery Challenges, and Simulation Challenges.
+These are the tasks registered in [config.py](config.py):
+
+- **Always-on helpers:** Auto Combat, auto pickup, dialogue skipping, auto login, fast travel, and a mouse-reset helper.
+- **Daily activities and farming:** daily tasks, Echo farming, Nightmare Nests, Tacet Fields, Forgery Challenges, Simulation Challenges, and the weekly Garden.
 - **Echo management:** merge, enhance, and change Echoes.
-- **Additional tasks:** multi-account configuration and daily tasks, Garden, Rahai Blocks, and the 3.8 GalGame event.
-- **Character-specific combat logic:** includes Suoming (锁瞑) heavy attacks and burst sequences, and Douling (卜灵) Trigram detection.
+- **Multi-account:** multi-account configuration and daily tasks ([guide](docs/multi-account-config.md)).
+- **Simplified Chinese tasks:** Cultivation Resource Farm, Rahai Blocks, and the 3.8 GalGame event appear only when the app language is Simplified Chinese. Cultivation Resource Farm and Rahai Blocks also need an exact 16:9 game window.
+- **Combat logic per character:** rotations for the resonators in [src/char](src/char).
 
-Cultivation Resource Farm, Rahai Blocks, and the GalGame event are listed only when the app language is Simplified Chinese; Cultivation Resource Farm and Rahai Blocks also require a 16:9 game window.
+A task being in the list does not mean every task and character rotation has been tested on every macOS version.
 
-These are tasks registered by the current [configuration](config.py). Availability in the UI does not establish that every task or character rotation has been verified on every macOS version.
+## Requirements
 
-## Requirements and compatibility
-
-| Component | Requirement or current scope |
+| What | Requirement |
 | --- | --- |
-| Hardware | Apple Silicon Mac with a native `arm64` Python interpreter |
-| macOS | The oldest working release has not been established by a version-by-version test matrix; dependency requirements also apply |
-| Python | **3.12.x**, installed before running the launcher |
-| Git | Required to clone and update the repository |
-| Game | Native macOS *Wuthering Waves* client, identified as `Client-Mac-Shipping` |
-| Game display | **16:9**, at least **1280 × 720**; configured resize targets are 1280 × 720, 1600 × 900, 1920 × 1080, and 2560 × 1440 |
-| Permissions | Screen Recording and Accessibility for the app hosting the Python process |
-| Network | Needed to clone the repository and download dependencies on initial setup or dependency refresh |
-
-Apple Silicon is the intended platform; Intel Macs and Rosetta Python environments are outside this guide's supported setup. The [macOS CI workflow](.github/workflows/macos.yml) runs launcher and runtime regression tests on `macos-latest` with Python 3.12. It does not establish a minimum macOS version or validate live gameplay across hardware generations.
-
-Game discovery checks both `/Applications` and `~/Applications` for either `Wuthering Waves.app` or `WutheringWaves.app`. See [config.py](config.py) for the discovery logic.
+| Mac | Apple Silicon, with a native `arm64` Python. Intel Macs and Python running under Rosetta are not supported. |
+| macOS | macOS 14 or later gets ScreenCaptureKit capture; older versions fall back to Quartz capture. No oldest working version has been tested. |
+| Python | **3.12.x**, installed before you run the launcher |
+| Git | To clone and update the repository |
+| Game | The native macOS *Wuthering Waves* client in `/Applications` or `~/Applications`, named `Wuthering Waves.app` or `WutheringWaves.app` |
+| Game window | At least **1280 × 720**. 16:9 is the target ratio; on macOS, 16:10 and similar MacBook ratios are also accepted. The tool can resize the window to 1280 × 720, 1600 × 900, 1920 × 1080, or 2560 × 1440. |
+| Permissions | Screen Recording and Accessibility, and possibly Automation (see [macOS permissions](#macos-permissions)) |
+| Network | To clone the repository and download packages on first launch or after dependency changes |
 
 ## Quick start
 
-### 1. Install and check prerequisites
+### 1. Install Git and Python 3.12
 
-If you already have [Homebrew](https://docs.brew.sh/Installation), install Git and [Python 3.12](https://formulae.brew.sh/formula/python@3.12):
+With [Homebrew](https://docs.brew.sh/Installation):
 
 ```bash
 brew install git python@3.12
 ```
 
-If you use another Python distribution, ensure its `python3.12` command is available in your terminal. A different Python minor version does not satisfy the launcher check.
+Any other Python 3.12 works too, as long as `python3.12` is on your PATH. Another Python version won't pass the launcher's check.
 
-Verify the tools before continuing:
+Check both tools:
 
 ```bash
 git --version
-python3.12 -c 'import platform, sys; print(sys.version); print(platform.machine()); assert sys.version_info[:2] == (3, 12); assert platform.machine() == "arm64"'
+python3.12 -c 'import platform, sys; print(sys.version, platform.machine()); assert sys.version_info[:2] == (3, 12); assert platform.machine() == "arm64"'
 ```
 
-The Python check must report Python 3.12 and `arm64`. If it reports `x86_64`, open a native terminal session and use an Apple Silicon Python installation.
+It should print Python 3.12 and `arm64`. If it prints `x86_64`, your terminal or Python is running under Rosetta; open a native terminal and use an Apple Silicon Python.
 
 ### 2. Clone the repository
 
@@ -61,122 +95,160 @@ git clone https://github.com/joanphoenix/ok-wuthering-waves-macos-port.git
 cd ok-wuthering-waves-macos-port
 ```
 
-The public HTTPS URL works without configuring GitHub SSH keys.
+The HTTPS URL works without GitHub SSH keys.
 
-### 3. Grant macOS permissions
+### 3. Grant permissions
 
-Open **System Settings → Privacy & Security** and enable the following for the host you use to launch the tool, such as Terminal, iTerm, or your IDE:
+Give your terminal (or whichever app you launch from) **Screen Recording** and **Accessibility**, as described in [macOS permissions](#macos-permissions). Quit and reopen that app after changing them.
 
-| Permission | Purpose |
-| --- | --- |
-| Screen Recording, or Screen & System Audio Recording | Read the game window |
-| Accessibility | Send keyboard and mouse input |
-
-Follow any macOS prompt to quit and reopen the host after changing permissions, then relaunch the tool. If macOS lists the Python process separately, grant permission to that entry as well.
-
-### 4. Launch the application
+### 4. Launch
 
 ```bash
-chmod +x run_macos.sh
 ./run_macos.sh
 ```
 
-The launcher creates a local `.venv`, installs dependencies, and starts the Qt application. **It does not install Python itself.** The first launch can take longer while packages download.
+The first launch creates a `.venv` folder, installs the packages, and opens the app, so it takes a while. **The launcher does not install Python.** If a package install is interrupted, the next launch retries it. When `run_macos.sh`, `requirements-macos.txt`, or the project's or ok-script's package metadata changes, the next launch reinstalls.
 
-An interrupted dependency installation is retried on the next launch. Changes to the launcher or project dependency metadata invalidate the installation stamp and trigger a refresh. Use this launcher for the macOS dependency setup.
+If you get `permission denied`, run `chmod +x run_macos.sh` once.
 
-### 5. Prepare the game and start a task
+### 5. Set up the game and start a task
 
-1. Open the native game client and enter the game.
-2. Set a 16:9 game resolution of at least 1280 × 720.
-3. Match the tool's **Game Hotkey** settings to your in-game bindings. For example, the configured defaults use `Q` for Echo, `E` for Resonance Skill, and `R` for Liberation.
-4. Equip a main Echo on every team member before using Auto Combat, and disable in-game Auto Sprint.
-5. Review the selected task's settings, start it, and return focus to the game.
+1. Open the game and log in.
+2. Use a window or resolution of at least 1280 × 720 (see [Requirements](#requirements)).
+3. In the tool's **Game Hotkey** settings, match your in-game key bindings. The defaults are `Q` for Echo, `E` for Resonance Skill, and `R` for Liberation.
+4. Before using Auto Combat, give every team member a main Echo and turn off Auto Sprint in the game.
+5. Check the task's settings, start it, and click back into the game.
 
-Keep the game visible and in the foreground while automation runs. Switching to another app stops input and releases held keys and buttons to the game process. Return to the game before restarting the interrupted task.
+Keep the game visible and in front while a task runs. If you switch to another app, input stops, held keys and buttons are released, and the task stops. Click back into the game and start the task again.
+
+## macOS permissions
+
+Open **System Settings → Privacy & Security** and turn these on for the app you launch from (Terminal, iTerm, your editor, and so on):
+
+| Permission | Why the tool needs it |
+| --- | --- |
+| **Screen Recording** (or Screen & System Audio Recording) | To see the game window |
+| **Accessibility** | To send keyboard and mouse input. Screen Recording alone does not allow input, and the tool shows an error when this one is missing. |
+| **Automation → System Events** | macOS asks the first time the tool needs it. It is used to bring the game to the front when the normal way doesn't work (macOS 14 and later), and to resize the game window. Allow it when asked. |
+
+macOS ties permissions to the app that started the tool. If you switch from Terminal to iTerm or an editor, grant them again for the new app. If macOS lists the Python process separately, turn it on there too. Quit and reopen the launching app after any change.
 
 ## Launch modes
 
-Run these commands from the repository folder:
+Run these from the repository folder:
 
-| Mode | Command | Behavior |
+| Mode | Command | What it does |
 | --- | --- | --- |
-| Qt application | `./run_macos.sh` | Default desktop interface |
-| Qt debug mode | `./run_macos.sh --debug` | Starts the debug entry point |
+| App | `./run_macos.sh` | Opens the desktop app |
+| Debug | `./run_macos.sh --debug` | Opens the app in debug mode |
+| Update manager | `./run_macos.sh --updater` | Opens the PyAppify update manager for this checkout |
 
-Opening the tool twice leaves the existing instance running. Close it before starting another instance.
+Every mode checks the Python environment and installs missing packages first.
 
-## macOS implementation
+If the tool is already open, a second launch waits about 5 seconds, then gives up and leaves the running copy alone. Close the first one before starting another.
 
-- **Capture:** on macOS 14 and later, the game window is streamed with ScreenCaptureKit. On older macOS, or if ScreenCaptureKit fails, the tool uses CoreGraphics (Quartz) window capture, which Apple has deprecated. To force Quartz capture, launch with `OK_MAC_CAPTURE=quartz ./run_macos.sh`.
-- **Input:** the default `PostMessage` option maps to Quartz events on macOS. The alternative `Pynput` option uses native game keycodes for the keyboard and Pynput for the mouse.
-- **Inference:** YOLOv8 attempts to use the ONNX Runtime CoreML execution provider when available, with CPU fallback. PP-OCRv6 OCR currently runs on CPU.
-- **Interface:** macOS typography, traffic-light window controls, global menu integration, system accent colors, light/dark themes, and Dock reactivation.
+## How it works on macOS
 
-Desktop shortcuts include **Cmd + ,** for Preferences, **Cmd + Q** to quit, **Cmd + W** to close the window, and **Cmd + 1–5** for tab navigation. Shortcut availability depends on the active interface.
+- **Capture:** on macOS 14 and later the game window is streamed with ScreenCaptureKit. On older macOS, or if the stream stops delivering frames, the tool switches to CoreGraphics (Quartz) window capture, which Apple has deprecated. To always use Quartz, launch with `OK_MAC_CAPTURE=quartz ./run_macos.sh`.
+- **Input:** the default `PostMessage` setting sends Quartz events on macOS, and only while the game has focus. The `Pynput` setting uses native macOS key codes for the keyboard and Pynput for the mouse.
+- **Echo detection:** the YOLOv8 Echo model runs on ONNX Runtime, with the CoreML provider when it is available and the CPU otherwise.
+- **Text recognition:** PP-OCRv6 runs on the CPU.
+- **Notifications:** task notifications appear as macOS notifications.
+- **Look and feel:** the macOS system font, Menlo for monospaced text, the native window frame, and light, dark, or follow-system themes.
 
 ## Troubleshooting
 
-| Symptom | What to check |
+| Problem | What to check |
 | --- | --- |
-| `git` or `python3.12` is missing | Complete the prerequisite installation, reopen the terminal, and repeat the version checks. |
-| `Python 3.12 is required` | Ensure `python3.12` is on your PATH. The launcher falls back to `python3` only if `python3.12` is unavailable, and still requires version 3.12. |
-| `Recreate .venv with Python 3.12` | Close the tool, rename `.venv` to an unused backup name, and run the launcher again with Python 3.12 available. Keep `configs/` in place. |
-| Dependency download or installation fails | Read the first error in the terminal, check your network connection and Python architecture, then rerun the same launch command. Failed installs do not receive a completion stamp. |
-| Game is not detected | Start the native game client and check its app name and location against the discovery paths above. |
-| Capture is blank or unavailable | Check Screen Recording permission for the actual launch host, follow restart prompts, and keep the game visible. |
-| The game is detected but receives no input | Check Accessibility permission, bring the game to the foreground, and verify Game Hotkey settings. |
-| Automation pauses after moving or minimizing the game | Restore it to a visible display, bring it to the foreground, and restart the interrupted task. |
-| A second launch appears to do nothing | Check for an existing instance and close it before relaunching. |
-| Combat repeatedly locks onto enemies without attacking | Check that every character has a main Echo equipped, confirm keybindings, and check game focus. |
+| `git` or `python3.12` not found | Install them (step 1), open a new terminal window, and run the checks again. |
+| `Python 3.12 is required` | Make sure `python3.12` is on your PATH. The launcher only falls back to `python3` when `python3.12` is missing, and that still has to be 3.12. |
+| `Recreate .venv with Python 3.12` | Close the tool, rename `.venv` to something like `.venv-old`, and launch again with Python 3.12 available. Leave `configs/` alone, since it holds your settings. |
+| Package download or install fails | Read the first error in the terminal, check your connection and that Python is `arm64`, then run the same command again. A failed install is retried on the next launch. |
+| Game not detected | Start the game first. Check that it is in `/Applications` or `~/Applications` with one of the names under [Requirements](#requirements). |
+| Black or missing capture | Check Screen Recording for the app you launched from, quit and reopen it, and keep the game visible. You can also try `OK_MAC_CAPTURE=quartz ./run_macos.sh`. |
+| Game is found but doesn't react to input | Check Accessibility, click into the game, and check the Game Hotkey settings. |
+| The game isn't brought to the front, or its window isn't resized | Check **Privacy & Security → Automation** and allow your launching app to control System Events. |
+| Resolution or aspect-ratio error | Use a window of at least 1280 × 720 in 16:9 or a MacBook ratio. Cultivation Resource Farm and Rahai Blocks need exact 16:9. |
+| A task stopped after you moved or minimized the game | Bring the game back on screen and in front, then start the task again. |
+| A second launch seems to do nothing | Another copy is running. Close it, then launch again. |
+| No notifications | Check **System Settings → Notifications** and your Focus settings. |
+| Combat keeps targeting enemies without attacking | Make sure every character has a main Echo, check your key bindings, and keep the game in front. |
 
 ### Logs and bug reports
 
-Logs are configured relative to the repository folder:
+Logs are in the `logs/` folder of the repository:
 
-- `logs/ok-ww.log` — application log.
-- `logs/ok-ww_error.log` — application errors.
-- `logs/launcher.log` and `logs/launcher_error.log` — launcher logs when that launcher path is used.
+- `logs/ok-ww.log`: the app log.
+- `logs/ok-ww_error.log`: app errors.
+- `logs/launcher.log` and `logs/launcher_error.log`: launcher logs, when that launcher path is used.
 
-Early shell or dependency-installation errors may appear only in the terminal. Include that output when reporting startup failures.
+Errors that happen before the app starts, such as package install problems, may only show in the terminal. Copy that output into your report.
 
-[Open an issue in this fork](https://github.com/joanphoenix/ok-wuthering-waves-macos-port/issues) with your macOS version, Mac chip, Python version and architecture, repository commit, launch mode, game resolution, steps to reproduce, and relevant logs. Remove personal information from logs and screenshots before sharing them.
+[Open an issue in this fork](https://github.com/joanphoenix/ok-wuthering-waves-macos-port/issues) with your macOS version, Mac chip, Python version and architecture, the repository commit (`git rev-parse --short HEAD`), the launch mode, the game resolution, steps to reproduce, and the relevant logs. Remove personal information from logs and screenshots first. Please report macOS problems here rather than upstream.
 
-## Updating and development
+## Updating
 
-The app can update itself: open **About**, click **Check for updates**, pick `main` and click **Update**. The app closes, updates the checkout, and starts again. The macOS launcher checks dependencies during that restart, including changes to the vendored package. This needs a checkout without changes to tracked files.
+**From the app:** open **About**, click **Check for updates**, pick `main`, and click **Update**. The app closes, updates the checkout, checks the packages, and starts again. This needs a checkout with no changes to tracked files.
 
-To update by hand instead: before updating, stop automation and close the tool. Review local changes with `git status`, then update a clean checkout:
+**By hand:** stop any task and close the tool, then in the repository folder:
 
 ```bash
+git status            # should show no changes to tracked files
 git pull --ff-only
 ./run_macos.sh
 ```
 
-If Git reports local changes or diverged history, resolve those before updating. Keep `configs/` when rebuilding the Python environment.
+If Git reports local changes or diverged history, sort those out first. Keep `configs/` when rebuilding the Python environment.
+
+## How upstream syncing works
+
+The upstream release and ok-script version this fork is on are recorded in [`.github/upstream.json`](.github/upstream.json).
+
+- **Daily check:** the [Upstream sync workflow](.github/workflows/upstream_sync.yml) runs every day at 09:17 UTC. When upstream has a newer release, it opens a pull request named `Sync with upstream vX.Y.Z`. The PR is a draft when any file needs a manual merge. If GitHub Actions isn't allowed to open pull requests, it opens an issue instead.
+- **Run it now:** start the workflow from the **Actions** tab, optionally with a specific upstream tag.
+- **CI on sync PRs:** pull requests opened with the default `GITHUB_TOKEN` don't start other workflows. To have CI run on them automatically, add a fine-grained token with Contents and Pull requests write access as the `UPSTREAM_SYNC_TOKEN` repository secret.
+
+To sync by hand from a clean checkout:
+
+```bash
+python3 .github/scripts/sync_upstream.py --check        # list the upstream releases this fork is missing
+python3 .github/scripts/sync_upstream.py                # apply them and write upstream-sync-report.md
+python3 .github/scripts/sync_upstream.py --to vX.Y.Z    # sync to a specific upstream tag
+```
+
+The fork shares no git history with upstream, so the script applies the diff between two upstream release tags with a 3-way merge. When the release moves the ok-script version, it also applies the diff between the two ok-script releases on PyPI to `ok-script/`. Files that need attention are listed in the report.
+
+When resolving conflicts:
+
+- Keep the macOS code paths.
+- If you change a file under `ok-script/`, list it in [MACOS_PATCHES.md](ok-script/MACOS_PATCHES.md). `sync_upstream.py --patches` and macOS CI check that the list is complete.
+- Add new macOS runtime packages to `requirements-macos.txt` or the vendored package metadata, and guard new Windows-only imports.
+
+## Development
+
+The [macOS CI workflow](.github/workflows/macos.yml) runs on every pull request and every push to `main`, on `macos-latest` with Python 3.12. It runs the app's tests, the vendored ok-script tests, a check that ScreenCaptureKit capture is available, and the `MACOS_PATCHES.md` completeness check. It does not test live gameplay, and it doesn't establish a minimum macOS version.
+
+To run the tests locally after one launch has created `.venv`:
+
+```bash
+./.venv/bin/python -m pip install -e './ok-script[dev]'
+QT_QPA_PLATFORM=offscreen PYTHONPATH=ok-script:. ./.venv/bin/python -m pytest -q tests
+QT_QPA_PLATFORM=offscreen PYTHONPATH=ok-script:. ./.venv/bin/python -m pytest -q ok-script/tests
+```
+
+Windows-only upstream tests are skipped on macOS (see `ok-script/tests/conftest.py`).
+
+More reading:
 
 - [Upstream changelog](CHANGELOG.md)
 - [Contributor guide](docs/development/contributing.md)
 - [Multi-account configuration](docs/multi-account-config.md)
 - [Vendored ok-script](ok-script)
 
-Some inherited documentation describes Windows behavior, dependencies, and background automation. Use this README and `run_macos.sh` for macOS setup and foreground-input requirements.
-
-### Syncing with upstream
-
-The upstream release and ok-script version this fork tracks are recorded in [`.github/upstream.json`](.github/upstream.json). Every day, the [Upstream sync workflow](.github/workflows/upstream_sync.yml) checks for newer upstream releases. When it finds one, it opens a pull request named `Sync with upstream vX.Y.Z`, as a draft if any files need manual merging. You can also run the workflow from the Actions tab and choose a tag.
-
-To sync by hand from a clean checkout, run:
-
-```bash
-python3 .github/scripts/sync_upstream.py --check   # show the releases this fork is missing
-python3 .github/scripts/sync_upstream.py           # apply them, writing upstream-sync-report.md
-```
-
-The fork shares no git history with upstream, so the script applies the diff between two upstream release tags with a 3-way merge. When the release moves the ok-script pin, it also applies the diff between the two ok-script PyPI source releases to `ok-script/`. Files that need attention are listed in the report. When resolving conflicts, keep the macOS code paths. If you change a file under `ok-script/`, list it in [MACOS_PATCHES.md](ok-script/MACOS_PATCHES.md); `sync_upstream.py --patches` and the macOS CI check that the list is complete. Add new macOS runtime dependencies to `requirements-macos.txt` or the vendored package metadata, and guard new Win32-only imports.
+Some documentation inherited from upstream describes Windows behavior, Windows packages, and background automation. For macOS setup and the foreground-input requirement, go by this README and `run_macos.sh`.
 
 ## License and credits
 
-This repository includes the **GNU Affero General Public License, version 3**; see [LICENSE.txt](LICENSE.txt) for its terms. Vendored components retain their own license notices.
+This repository is licensed under the **GNU Affero General Public License, version 3**; see [LICENSE.txt](LICENSE.txt). Vendored components keep their own license notices.
 
 Thanks to [ok-oldking/ok-wuthering-waves](https://github.com/ok-oldking/ok-wuthering-waves) and [ok-script](https://github.com/ok-oldking/ok-script) for the upstream projects. Game assets, names, and trademarks belong to Kuro Games.
