@@ -51,6 +51,8 @@ WINDOWS_ONLY = (
     # Windows Auto HDR and GPU driver post-processing checks run only on Windows.
     "test_start_controller.py::TestStartController::test_auto_hdr_error_is_translated_and_does_not_block_startup",
     "test_start_controller.py::TestStartController::test_gpu_driver_warning_identifies_each_enabled_vendor_feature",
+    "test_start_controller.py::TestStartController::test_auto_hdr_alert_depends_on_active_capture_even_after_fallback",
+    "test_start_controller.py::TestStartController::test_auto_hdr_disabled_unknown_and_failed_checks_do_not_alert",
     # QQ desktop automation drives the Windows QQ client through Win32 messages.
     "test_notifications.py::test_manager_uses_context_menu_images_for_qq",
 )
