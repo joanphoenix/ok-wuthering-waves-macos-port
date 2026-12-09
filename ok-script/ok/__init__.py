@@ -267,6 +267,10 @@ class _OverlayController:
     def _get_or_create_overlay_locked(self):
         if self.exit_event.is_set():
             return None, False
+        from ok.util.os_support import IS_WINDOWS
+        if not IS_WINDOWS:
+            # The overlay is a Win32 GDI window.
+            return None, False
         overlay = self.overlay_window
         if overlay is not None and not overlay.closed:
             return overlay, False
@@ -698,6 +702,40 @@ class Response:
 ## OK.py
 
 
+def _filter_windows_capture_methods(windows_config, wgc_available):
+    """Remove unavailable WGC methods from ``windows_config`` and log any fallback."""
+    capture_methods = windows_config.get('capture_method', [])
+    if isinstance(capture_methods, str):
+        capture_methods = [capture_methods]
+    available_methods = []
+    removed_methods = []
+    wgc_ok = None
+    for method in capture_methods:
+        if method in ('WGC', 'WGC_HDR'):
+            if wgc_ok is None:
+                wgc_ok = bool(wgc_available())
+            if wgc_ok:
+                available_methods.append(method)
+            else:
+                removed_methods.append(method)
+        else:
+            available_methods.append(method)
+    if removed_methods:
+        windows_config['capture_method'] = available_methods
+        fallback = available_methods[0] if available_methods else None
+        if fallback:
+            logger.warning(
+                f"Removed unavailable capture method(s) {removed_methods} "
+                f"(WGC unavailable on this system); falling back to {fallback}."
+            )
+        else:
+            logger.warning(
+                f"Removed unavailable capture method(s) {removed_methods} "
+                f"(WGC unavailable on this system); no fallback capture method configured."
+            )
+    return available_methods
+
+
 class OK:
     executor = None
     adb = None
@@ -768,21 +806,15 @@ class OK:
         if windows_config:
             windows_config.setdefault('start_exe', True)
             windows_config.setdefault('start_method', default_start_method)
-            capture_methods = windows_config.get('capture_method', [])
-            available_methods = []
-            for method in capture_methods:
-                if method in ('WGC', 'WGC_HDR'):
-                    if wgc_available():
-                        available_methods.append(method)
-                else:
-                    available_methods.append(method)
+            _filter_windows_capture_methods(windows_config, wgc_available)
 
         register_basic(self.global_config, enable_blur=callable(config.get('blur_area')))
         register_launcher(self.global_config, pyappify)
         register_notifications(self.global_config)
         og.global_config = self.global_config
         og.set_use_dml()
-        if sys.platform == "win32":
+        from ok.util.os_support import IS_WINDOWS
+        if IS_WINDOWS:
             try:
                 import ctypes
                 # Set DPI Awareness (Windows 10 and 8)

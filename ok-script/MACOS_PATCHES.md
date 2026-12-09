@@ -46,7 +46,6 @@ These modules import `win32api`, `win32gui`, `ctypes.windll`, `winreg` or simila
 - `ok/device/capture_methods/browser.py`
 - `ok/device/capture_methods/desktop_duplication.py`
 - `ok/device/capture_methods/hwnd_window.py`: also uses `window_macos` to find the game window.
-- `ok/device/capture_methods/types.py`
 - `ok/device/capture_methods/update.py`: also picks the macOS capture method.
 - `ok/device/capture_methods/windows_graphics.py`
 - `ok/device/interaction_methods/foreground_post_message.py`
@@ -63,23 +62,24 @@ These modules import `win32api`, `win32gui`, `ctypes.windll`, `winreg` or simila
 - `ok/ui/qt/tasks/RecordScript.py`
 - `ok/ui/qt/tasks/schedule_index_sync.py`
 - `ok/util/gpu_driver_settings.py`
-- `ok/util/window.py`
+- `ok/util/window.py`: selects a macOS back end that serves window discovery and geometry from `window_macos`.
 - `ok/util/windows_schedule.py`: Task Scheduler is unavailable, so scheduling is a no-op.
 
 ### macOS input
 
 - `ok/device/interaction_methods/post_message.py`: imports `win32*` only on Windows, and swaps in the Quartz class on macOS (see `macos_post_message.py`).
 - `ok/device/interaction_methods/pynput.py`: uses native macOS keycodes for the keyboard, checks the input permission for the mouse, and reuses the pressing controller so moves during a hold drag.
-- `ok/device/interaction_methods/keys.py`: defines the Windows key-code constants itself when pywin32 is missing.
 
 ### macOS runtime behaviour
 
 - `ok/__init__.py`: skips Windows DPI setup, handles a missing Qt translation catalog.
-- `ok/util/process.py`: single-instance lock with `flock` instead of a Windows mutex.
+- `ok/util/process.py`: launches `.app` bundles and game URLs through `open`, and does not ask for admin rights. The single-instance lock is upstream's `flock` version, but a second launch on macOS never terminates the running instance.
 - `ok/util/explorer.py`: opens folders in Finder.
 - `ok/notification/system.py`: shows system notifications through macOS instead of the Windows tray API.
+- `ok/notification/__init__.py`, `ok/notification/manager.py`: use that notifier on macOS too.
 - `ok/task/TaskExecutor.py`: accepts 16:10 and similar MacBook aspect ratios for 16:9 games, and tolerates capture methods without `busy_wait`.
-- `ok/device/DeviceManager.py`: hides the Windows 11 cloud-game device.
+- `ok/device/DeviceManager.py`: hides the Windows 11 cloud-game device, and keeps the `windows` capture config on macOS.
+- `ok/device/capture_methods/__init__.py`, `ok/device/interaction_methods/__init__.py`: import the guarded Windows capture and input modules on macOS too, because they carry the macOS classes.
 - `ok/ui/qt/about/UpdateCard.py`: an unsupported update check is logged as info, not as an error.
 
 ### macOS look and feel

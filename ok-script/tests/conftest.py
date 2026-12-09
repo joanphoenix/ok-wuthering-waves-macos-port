@@ -35,6 +35,26 @@ WINDOWS_ONLY = (
     "test_browser_geometry.py::TestBrowserGeometry::test_renderer_bounds_skip_hidden_windows_and_browser_controls",
     "test_browser_geometry.py::TestBrowserGeometry::test_crop_uses_renderer_origin_instead_of_assuming_symmetric_borders",
     "test_browser_geometry.py::TestBrowserGeometry::test_clipped_viewport_is_rejected_instead_of_shifting_crop_up",
+    # ok-script 3.0.23 builds the overlay only on Windows (it is a Win32 GDI
+    # window); on macOS the overlay was never drawn.
+    "test_overlay_lifecycle.py::test_blur_initializes_overlay_without_debug_boxes",
+    "test_overlay_lifecycle.py::test_blur_event_creates_overlay_after_live_setting_change",
+    "test_overlay_lifecycle.py::test_queued_blur_reaches_overlay_created_by_earlier_window_event",
+    "test_overlay_lifecycle.py::test_window_update_creates_overlay_only_when_enabled",
+    "test_overlay_lifecycle.py::test_disabling_debug_boxes_preserves_active_blur",
+    "test_overlay_lifecycle.py::test_clearing_last_blur_hides_and_keeps_shared_window",
+    "test_overlay_lifecycle.py::test_explicit_overlay_request_supports_custom_only_drawing",
+    "test_overlay_lifecycle.py::test_queued_stale_window_event_does_not_overwrite_new_source",
+    "test_overlay_lifecycle.py::test_on_closed_clears_matching_overlay_and_prevents_rebuild_after_exit",
+    "test_overlay_lifecycle.py::test_stopping_overlay_releases_lock_before_calling_close",
+    "test_runtime_startup.py::test_headless_task_completion_stops_overlay_and_disconnects_events",
+    # Windows Auto HDR and GPU driver post-processing checks run only on Windows.
+    "test_start_controller.py::TestStartController::test_auto_hdr_error_is_translated_and_does_not_block_startup",
+    "test_start_controller.py::TestStartController::test_gpu_driver_warning_identifies_each_enabled_vendor_feature",
+    "test_start_controller.py::TestStartController::test_auto_hdr_alert_depends_on_active_capture_even_after_fallback",
+    "test_start_controller.py::TestStartController::test_auto_hdr_disabled_unknown_and_failed_checks_do_not_alert",
+    # QQ desktop automation drives the Windows QQ client through Win32 messages.
+    "test_notifications.py::test_manager_uses_context_menu_images_for_qq",
 )
 
 # Emulator capture imports adbutils, which only the optional ``adb`` extra installs.
