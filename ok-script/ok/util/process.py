@@ -358,7 +358,7 @@ def check_mutex(wait_time=5, kill_wait_time=3, gui=False):
                 return True
             return False
 
-        if gui:
+        if gui and IS_WINDOWS:
             _terminate_previous_instances(owner_file, replace_console=True)
 
         deadline = time.monotonic() + max(0, wait_time)
@@ -366,6 +366,11 @@ def check_mutex(wait_time=5, kill_wait_time=3, gui=False):
             if try_acquire():
                 return True
             time.sleep(0.25)
+
+        if not IS_WINDOWS:
+            # macOS port: a second launch never terminates the running instance.
+            logger.error('Another instance is running. Close it before launching again.')
+            return False
 
         logger.warning(
             f"Mutex {mutex_name} still exists after {wait_time} seconds; checking its recorded owner.")

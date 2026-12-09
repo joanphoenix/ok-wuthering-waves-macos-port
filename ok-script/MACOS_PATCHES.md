@@ -73,7 +73,7 @@ These modules import `win32api`, `win32gui`, `ctypes.windll`, `winreg` or simila
 ### macOS runtime behaviour
 
 - `ok/__init__.py`: skips Windows DPI setup, handles a missing Qt translation catalog.
-- `ok/util/process.py`: launches `.app` bundles and game URLs through `open`, and does not ask for admin rights. The single-instance lock is upstream's `flock` version.
+- `ok/util/process.py`: launches `.app` bundles and game URLs through `open`, and does not ask for admin rights. The single-instance lock is upstream's `flock` version, but a second launch on macOS never terminates the running instance.
 - `ok/util/explorer.py`: opens folders in Finder.
 - `ok/notification/system.py`: shows system notifications through macOS instead of the Windows tray API.
 - `ok/notification/__init__.py`, `ok/notification/manager.py`: use that notifier on macOS too.
