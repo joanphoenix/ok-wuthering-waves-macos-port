@@ -110,3 +110,4 @@ These modules import `win32api`, `win32gui`, `ctypes.windll`, `winreg` or simila
 - `tests/test_kit.py`: avoids a PySide6 crash on macOS when a temporary widget is collected.
 - `tests/test_shell.py`: allows for the hidden Windows caption buttons.
 - `tests/test_notifications.py`: Windows-only cases are skipped elsewhere.
+- `tests/test_gpu_driver_settings.py`: the remote-session test mocks `ctypes.WinDLL` with `create=True`, since macOS's `ctypes` has no `WinDLL`.
