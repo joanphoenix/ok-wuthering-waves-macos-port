@@ -279,7 +279,7 @@ class TestGpuDriverSettings(unittest.TestCase):
 
     def test_is_remote_session_detects_rdp_env_and_system_metrics(self):
         with patch.object(gpu_settings, "os") as fake_os, \
-                patch.object(gpu_settings.ctypes, "WinDLL") as windll:
+                patch.object(gpu_settings.ctypes, "WinDLL", create=True) as windll:
             fake_os.name = "nt"
             fake_os.environ = {"SESSIONNAME": "RDP-Tcp#3"}
             self.assertTrue(gpu_settings._is_remote_session())
@@ -290,7 +290,7 @@ class TestGpuDriverSettings(unittest.TestCase):
                 fake_user32 = MagicMock()
                 fake_user32.GetSystemMetrics.return_value = metric_value
                 with patch.object(gpu_settings, "os") as fake_os, \
-                        patch.object(gpu_settings.ctypes, "WinDLL", return_value=fake_user32):
+                        patch.object(gpu_settings.ctypes, "WinDLL", create=True, return_value=fake_user32):
                     fake_os.name = "nt"
                     fake_os.environ = {"SESSIONNAME": "Console"}
                     self.assertIs(expected, gpu_settings._is_remote_session())
