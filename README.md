@@ -4,8 +4,8 @@ A macOS (Apple Silicon) port of [ok-wuthering-waves](https://github.com/ok-oldki
 
 | Version | |
 | --- | --- |
-| Upstream release | [v3.8.24](https://github.com/ok-oldking/ok-wuthering-waves/releases/tag/v3.8.24) |
-| Vendored engine | **ok-script 3.0.23**, plus the macOS changes in [ok-script/MACOS_PATCHES.md](ok-script/MACOS_PATCHES.md) |
+| Upstream release | [v3.8.25](https://github.com/ok-oldking/ok-wuthering-waves/releases/tag/v3.8.25) |
+| Vendored engine | **ok-script 3.0.24**, plus the macOS changes in [ok-script/MACOS_PATCHES.md](ok-script/MACOS_PATCHES.md) |
 | Recorded in | [`.github/upstream.json`](.github/upstream.json), which the sync tooling keeps up to date |
 
 > [!WARNING]
