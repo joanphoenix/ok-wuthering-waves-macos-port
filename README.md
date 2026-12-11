@@ -4,8 +4,8 @@ A macOS (Apple Silicon) port of [ok-wuthering-waves](https://github.com/ok-oldki
 
 | Version | |
 | --- | --- |
-| Upstream release | [v3.8.25](https://github.com/ok-oldking/ok-wuthering-waves/releases/tag/v3.8.25) |
-| Vendored engine | **ok-script 3.0.24**, plus the macOS changes in [ok-script/MACOS_PATCHES.md](ok-script/MACOS_PATCHES.md) |
+| Upstream release | [v3.8.26](https://github.com/ok-oldking/ok-wuthering-waves/releases/tag/v3.8.26) |
+| Vendored engine | **ok-script 3.0.26**, plus the macOS changes in [ok-script/MACOS_PATCHES.md](ok-script/MACOS_PATCHES.md) |
 | Recorded in | [`.github/upstream.json`](.github/upstream.json), which the sync tooling keeps up to date |
 
 > [!WARNING]
@@ -37,7 +37,7 @@ Upstream targets Windows. This fork keeps upstream's tasks and game logic and ad
 - **Screen shapes:** besides 16:9, accepts 16:10 and other MacBook display ratios for most tasks.
 - **Launcher:** `run_macos.sh` sets up a Python 3.12 virtual environment and installs [requirements-macos.txt](requirements-macos.txt). Upstream's `requirements.txt` is the Windows lock file and does not install on a Mac.
 - **Single instance:** opening the tool a second time leaves the running copy alone. Upstream on Windows replaces it.
-- **Not available on macOS:** Windows-only features such as the child-session (Remote Desktop) mode, the Windows 11 cloud-game device, Task Scheduler scheduling, and the Auto HDR and GPU driver checks.
+- **Not available on macOS:** the web interface (`--web`; upstream's `main_web*.py` files are left in place but unsupported here), and Windows-only features such as the child-session (Remote Desktop) mode, the Windows 11 cloud-game device, Task Scheduler scheduling, and the Auto HDR and GPU driver checks.
 
 Every changed ok-script file is listed in [MACOS_PATCHES.md](ok-script/MACOS_PATCHES.md), and CI checks that the list is complete.
 

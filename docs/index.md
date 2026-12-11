@@ -1,5 +1,7 @@
 # ok-ww documentation
 
+> **macOS port:** this site is inherited from upstream and describes Windows. To install and run the macOS port, follow the [repository README](https://github.com/joanphoenix/ok-wuthering-waves-macos-port#readme): launch with `./run_macos.sh`, which installs `requirements-macos.txt`.
+
 Choose a language to get started.
 
 <div class="language-grid" markdown>
