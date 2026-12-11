@@ -24,6 +24,8 @@ Please check the scope of your change first:
 
 ## 开发环境 / Development Environment
 
+> **macOS port:** the commands below are the Windows ones. On macOS, run `./run_macos.sh` once to create `.venv` and install `requirements-macos.txt`, then use `./.venv/bin/python`. The test commands are in the repository README under Development.
+
 本项目仅支持 Python 3.12。建议使用仓库内的本地虚拟环境运行命令。
 
 This project only supports Python 3.12. Prefer using the repository-local virtual environment when running commands.

@@ -13,6 +13,8 @@ Navigation and theme settings live in `mkdocs.yml` at the repository root.
 
 ## Preview locally
 
+On macOS, replace `.\.venv\Scripts\python.exe` with `./.venv/bin/python` in the commands below.
+
 From the repository root:
 
 ```powershell

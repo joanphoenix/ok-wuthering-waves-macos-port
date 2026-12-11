@@ -37,7 +37,7 @@ Upstream targets Windows. This fork keeps upstream's tasks and game logic and ad
 - **Screen shapes:** besides 16:9, accepts 16:10 and other MacBook display ratios for most tasks.
 - **Launcher:** `run_macos.sh` sets up a Python 3.12 virtual environment and installs [requirements-macos.txt](requirements-macos.txt). Upstream's `requirements.txt` is the Windows lock file and does not install on a Mac.
 - **Single instance:** opening the tool a second time leaves the running copy alone. Upstream on Windows replaces it.
-- **Not available on macOS:** Windows-only features such as the child-session (Remote Desktop) mode, the Windows 11 cloud-game device, Task Scheduler scheduling, and the Auto HDR and GPU driver checks.
+- **Not available on macOS:** the web interface (`--web`; upstream's `main_web*.py` files are left in place but unsupported here), and Windows-only features such as the child-session (Remote Desktop) mode, the Windows 11 cloud-game device, Task Scheduler scheduling, and the Auto HDR and GPU driver checks.
 
 Every changed ok-script file is listed in [MACOS_PATCHES.md](ok-script/MACOS_PATCHES.md), and CI checks that the list is complete.
 
@@ -79,22 +79,7 @@ brew install git python@3.12
 
 Any other Python 3.12 works too, as long as `python3.12` is on your PATH. Another Python version won't pass the launcher's check.
 
-<<<<<<< ours
 Check both tools:
-=======
-## 📥 下载与安装
-
-**推荐使用 [OK脚本管家（OK-Manager）](https://github.com/ok-oldking/ok-manager) 下载和管理 ok-ww。** 它可以一键安装、自动更新 ok-ww，并把鸣潮和其他游戏的日常脚本（如原神的 BetterGI、崩坏：星穹铁道的三月七小助手、绝区零的绝区零一条龙、明日方舟的 MAA）排进队列依次执行。
-
-1. 从 [GitHub](https://github.com/ok-oldking/ok-manager/releases/latest) 或 [Mirror酱](https://mirrorchyan.com/zh/projects?rid=ok-manager) 下载 OK-Manager 安装包（文件名以 `-setup.exe` 结尾）并安装。
-2. 在「项目管理」页点击「添加项目」→「内置项目…」，选择 OK-WW（鸣潮）。
-3. 选择 GitHub 或 Mirror酱 自动下载并安装 ok-ww。
-
-也可以在 [Releases](https://github.com/ok-oldking/ok-wuthering-waves/releases/latest) 页面直接下载 ok-ww 的安装包或免安装包，每个文件的用途见发布页的“下载哪个文件”。
-
-## ✨ 主要功能
-<img width="1217" height="945" alt="ok-ww 界面演示" src="readme/demo.webp" />
->>>>>>> theirs
 
 ```bash
 git --version
