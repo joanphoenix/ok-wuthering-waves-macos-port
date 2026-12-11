@@ -4,8 +4,8 @@ A macOS (Apple Silicon) port of [ok-wuthering-waves](https://github.com/ok-oldki
 
 | Version | |
 | --- | --- |
-| Upstream release | [v3.8.25](https://github.com/ok-oldking/ok-wuthering-waves/releases/tag/v3.8.25) |
-| Vendored engine | **ok-script 3.0.24**, plus the macOS changes in [ok-script/MACOS_PATCHES.md](ok-script/MACOS_PATCHES.md) |
+| Upstream release | [v3.8.26](https://github.com/ok-oldking/ok-wuthering-waves/releases/tag/v3.8.26) |
+| Vendored engine | **ok-script 3.0.26**, plus the macOS changes in [ok-script/MACOS_PATCHES.md](ok-script/MACOS_PATCHES.md) |
 | Recorded in | [`.github/upstream.json`](.github/upstream.json), which the sync tooling keeps up to date |
 
 > [!WARNING]
@@ -79,7 +79,22 @@ brew install git python@3.12
 
 Any other Python 3.12 works too, as long as `python3.12` is on your PATH. Another Python version won't pass the launcher's check.
 
+<<<<<<< ours
 Check both tools:
+=======
+## 📥 下载与安装
+
+**推荐使用 [OK脚本管家（OK-Manager）](https://github.com/ok-oldking/ok-manager) 下载和管理 ok-ww。** 它可以一键安装、自动更新 ok-ww，并把鸣潮和其他游戏的日常脚本（如原神的 BetterGI、崩坏：星穹铁道的三月七小助手、绝区零的绝区零一条龙、明日方舟的 MAA）排进队列依次执行。
+
+1. 从 [GitHub](https://github.com/ok-oldking/ok-manager/releases/latest) 或 [Mirror酱](https://mirrorchyan.com/zh/projects?rid=ok-manager) 下载 OK-Manager 安装包（文件名以 `-setup.exe` 结尾）并安装。
+2. 在「项目管理」页点击「添加项目」→「内置项目…」，选择 OK-WW（鸣潮）。
+3. 选择 GitHub 或 Mirror酱 自动下载并安装 ok-ww。
+
+也可以在 [Releases](https://github.com/ok-oldking/ok-wuthering-waves/releases/latest) 页面直接下载 ok-ww 的安装包或免安装包，每个文件的用途见发布页的“下载哪个文件”。
+
+## ✨ 主要功能
+<img width="1217" height="945" alt="ok-ww 界面演示" src="readme/demo.webp" />
+>>>>>>> theirs
 
 ```bash
 git --version
