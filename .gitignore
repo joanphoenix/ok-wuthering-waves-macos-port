@@ -79,4 +79,8 @@ working_images/
 repo/
 
 assets/result.json
+<<<<<<< ours
 upstream-sync-report.md
+=======
+/.reviews/
+>>>>>>> theirs
