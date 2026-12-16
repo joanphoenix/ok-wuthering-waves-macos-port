@@ -7,6 +7,7 @@ while the suite can still run green on macOS.
 
 import importlib.util
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -74,6 +75,20 @@ WINDOWS_ONLY_MODULES = (
     "test_mouse_buttons.py",
     "test_post_message_activation.py",
     "test_windows_graphics_hdr.py",
+    # ok-script 3.0.27: Windows audio session muting (comtypes/pycaw) and Win32
+    # overlay window discovery.
+    "test_hwnd_mute.py",
+    "test_win32_window_overlays.py",
+)
+
+# These modules import tests/browser_edge_helpers.py, which the ok-script sdist
+# does not ship. They drive Microsoft Edge for the cloud-game browser device,
+# which ok-script only offers on Windows.
+NEEDS_EDGE_HELPERS_MODULES = (
+    "test_browser_audio_edge.py",
+    "test_browser_input_edge.py",
+    "test_browser_pointer_lock_edge.py",
+    "test_browser_webrtc_edge.py",
 )
 
 collect_ignore = []
@@ -81,6 +96,8 @@ if sys.platform != "win32":
     collect_ignore.extend(WINDOWS_ONLY_MODULES)
 if importlib.util.find_spec("adbutils") is None:
     collect_ignore.extend(NEEDS_ADBUTILS_MODULES)
+if not (Path(__file__).parent / "browser_edge_helpers.py").exists():
+    collect_ignore.extend(NEEDS_EDGE_HELPERS_MODULES)
 
 
 def pytest_collection_modifyitems(items):
