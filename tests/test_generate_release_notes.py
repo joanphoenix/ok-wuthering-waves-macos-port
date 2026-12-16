@@ -59,11 +59,11 @@ class TestGenerateReleaseNotes(unittest.TestCase):
     def test_netdisk_links_match_readme_and_release_notes(self):
         mirrors = yaml.safe_load((ROOT / "netdisk_links.yml").read_text(encoding="utf-8"))["mirrors"]
         self.assertTrue(mirrors)
-        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        # macOS port: README.md is the port's own and doesn't list upstream's Windows download
+        # mirrors, so only the release notes are checked here.
         notes = mod.build_release_notes("v3.8.30", ROOT / "CHANGELOG.md", ROOT / "CHANGELOG.zh-CN.md")
         for mirror in mirrors:
             link = f"[{mirror['label']}]({mirror['url']})"
-            self.assertIn(link, readme)
             self.assertIn(link, notes)
 
     def test_downloads_section_links_each_file_of_the_tag(self):
