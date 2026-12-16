@@ -1,5 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!DOCTYPE TS>
+<?xml version='1.0' encoding='utf-8'?>
 <TS version="2.1" language="es_ES" sourcelanguage="en_US">
     <context>
         <name>@default</name>
@@ -1790,6 +1789,30 @@
             <translation>Código de grupo opcional; déjalo vacío para enviarte solo a ti</translation>
         </message>
         <message>
+            <source>ntfy Notification</source>
+            <translation>Notificación de ntfy</translation>
+        </message>
+        <message>
+            <source>ntfy Topic URL</source>
+            <translation>URL del tema de ntfy</translation>
+        </message>
+        <message>
+            <source>ntfy Access Token</source>
+            <translation>Token de acceso de ntfy</translation>
+        </message>
+        <message>
+            <source>Send notifications through ntfy (ntfy.sh or a self-hosted server)</source>
+            <translation>Enviar notificaciones mediante ntfy (ntfy.sh o un servidor propio)</translation>
+        </message>
+        <message>
+            <source>Full topic URL, e.g. https://ntfy.sh/your-topic</source>
+            <translation>URL completa del tema, p. ej. https://ntfy.sh/your-topic</translation>
+        </message>
+        <message>
+            <source>Optional access token; leave empty for public topics</source>
+            <translation>Token de acceso opcional; déjalo vacío para temas públicos</translation>
+        </message>
+        <message>
             <source>Choose where notifications are delivered. Notifications always appear in the app; enable any additional providers you want to receive them.</source>
             <translation>Elige dónde se entregan las notificaciones. Siempre aparecen en la aplicación; activa los proveedores adicionales en los que quieras recibirlas.</translation>
         </message>
@@ -2166,6 +2189,18 @@ Crítica: sonar incluso en modo silencio</translation>
         <message>
             <source>Child session is not ready. Open the Child Session tab and connect.</source>
             <translation>La sesión secundaria no está lista. Abre la pestaña Sesión secundaria y conecta.</translation>
+        </message>
+        <message>
+            <source>Resize Game Window To</source>
+            <translation>Redimensionar la ventana del juego a</translation>
+        </message>
+        <message>
+            <source>Only When Unsupported</source>
+            <translation>Solo si no es compatible</translation>
+        </message>
+        <message>
+            <source>Size the game window is resized to and kept at after the game starts. The --resize command line argument overrides it</source>
+            <translation>Tamaño al que se ajusta y se mantiene la ventana del juego tras iniciarlo. El argumento de línea de comandos --resize tiene prioridad</translation>
         </message>
     </context>
     <context>
@@ -4250,6 +4285,18 @@ Crítica: sonar incluso en modo silencio</translation>
         <message>
             <source>game: {title} {width}x{height}</source>
             <translation>juego: {title} {width}x{height}</translation>
+        </message>
+        <message>
+            <source>This Windows account has no password, and Windows lets accounts without a password sign in only at the computer itself, not to a child session. Set a password for your Windows account, then start again.</source>
+            <translation>Esta cuenta de Windows no tiene contraseña, y Windows solo permite que las cuentas sin contraseña inicien sesión directamente en el equipo, no en una sesión secundaria. Establece una contraseña para tu cuenta de Windows y vuelve a iniciar.</translation>
+        </message>
+        <message>
+            <source>The Remote Desktop service restarted. Reconnecting to the child session...</source>
+            <translation>El servicio de Escritorio remoto se reinició. Reconectando a la sesión secundaria...</translation>
+        </message>
+        <message>
+            <source>The Remote Desktop service did not restart. Start the child session again later.</source>
+            <translation>El servicio de Escritorio remoto no se reinició. Vuelve a iniciar la sesión secundaria más tarde.</translation>
         </message>
     </context>
     <context>

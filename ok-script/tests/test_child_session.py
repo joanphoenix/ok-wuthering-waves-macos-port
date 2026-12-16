@@ -22,6 +22,19 @@ class FakeClient:
 
 
 class TestProtocol(unittest.TestCase):
+    def test_agent_mutex_can_be_reacquired_after_duplicate_exits(self):
+        import tempfile
+        from ok.child_session.agent_server import _single_instance
+        with tempfile.TemporaryDirectory() as project:
+            owner = _single_instance(project)
+            try:
+                self.assertIsNone(_single_instance(project))
+            finally:
+                owner.Close()
+            replacement = _single_instance(project)
+            self.assertIsNotNone(replacement)
+            replacement.Close()
+
     def test_message_with_payload_round_trips(self):
         left, right = socket.socketpair()
         try:
@@ -54,7 +67,18 @@ class TestProtocol(unittest.TestCase):
 class TestHost(unittest.TestCase):
     def test_window_spec_normalizes_exe(self):
         spec = host.window_spec({'exe': 'Game.exe', 'hwnd_class': 'UnrealWindow', 'title': None})
-        self.assertEqual({'exe': ['Game.exe'], 'hwnd_class': 'UnrealWindow', 'title': None}, spec)
+        self.assertEqual({'exe': ['Game.exe'], 'hwnd_class': 'UnrealWindow', 'title': None,
+                          'top_hwnd_class': None}, spec)
+
+    def test_window_spec_sends_top_hwnd_class_as_json(self):
+        import json
+        import re
+        spec = host.window_spec({'exe': 'Game.exe', 'top_hwnd_class': [re.compile('CLoginDlg_P_'), '#32770']})
+        sent = json.loads(json.dumps(spec))
+        self.assertEqual([{'regex': 'CLoginDlg_P_'}, '#32770'], sent['top_hwnd_class'])
+        patterns = protocol.class_patterns_from_json(sent['top_hwnd_class'])
+        self.assertEqual('CLoginDlg_P_', patterns[0].pattern)
+        self.assertEqual('#32770', patterns[1])
 
     def test_window_spec_ignores_regex_title(self):
         import re
@@ -202,8 +226,23 @@ class FakeDesktop:
         ]
 
 
+class FakeOverlayWindow:
+    """The agent's GameWindow with game window 1 and an overlay (login dialog) 70."""
+
+    hwnd = 1
+
+    def __init__(self, overlays=(70,)):
+        self.overlays = list(overlays)
+
+    def game_windows(self):
+        return {1, *self.overlays}
+
+    def front_window(self):
+        return self.overlays[0] if self.overlays else 1
+
+
 class TestAgentInputFront(unittest.TestCase):
-    def make_input(self):
+    def make_input(self, window=None):
         from ok.child_session.agent_input import Input
         inp = Input.__new__(Input)
         inp.mouse = Mock()
@@ -211,7 +250,35 @@ class TestAgentInputFront(unittest.TestCase):
         inp._mouse_module = Mock()
         inp._keyboard_module = Mock()
         inp._log = Mock()
+        inp.window = window
         return inp
+
+    def login_desktop(self, **kwargs):
+        # The login dialog 70 is a #32770 of a helper process (pid 40), not of the game.
+        desktop = FakeDesktop(**kwargs)
+        desktop.pids[70] = 40
+        desktop.classes[70] = '#32770'
+        return desktop
+
+    def test_overlay_in_front_counts_as_game(self):
+        desktop = self.login_desktop(foreground=70, under_point=70)
+        inp = self.make_input(FakeOverlayWindow())
+        self.assertTrue(self.run_with(desktop, lambda: inp.bring_to_front(1, (5, 5))))
+        self.assertEqual([], desktop.closed)
+        inp.keyboard.press.assert_not_called()
+
+    def test_without_overlay_config_a_helper_dialog_is_still_dismissed(self):
+        desktop = self.login_desktop(foreground=70, under_point=70)
+        inp = self.make_input()
+        self.run_with(desktop, lambda: inp.bring_to_front(1, (5, 5)))
+        self.assertEqual([70], desktop.closed)
+
+    def test_overlay_is_brought_front_instead_of_the_game(self):
+        desktop = self.login_desktop(foreground=60, under_point=60)
+        inp = self.make_input(FakeOverlayWindow())
+        self.assertTrue(self.run_with(desktop, lambda: inp.bring_to_front(1, (5, 5))))
+        self.assertEqual(70, desktop.foreground)
+        self.assertEqual([], desktop.closed)
 
     def run_with(self, desktop, fn):
         patches = desktop.patches()
@@ -261,6 +328,71 @@ class TestAgentInputFront(unittest.TestCase):
         inp = self.make_input()
         self.run_with(desktop, lambda: inp.click(1, 5, 5))
         inp.mouse.press.assert_called_once()
+
+
+class TestAgentGameWindowOverlays(unittest.TestCase):
+    def make_window(self, overlays, log=None):
+        from ok.child_session.agent_server import GameWindow
+        from ok.util.win32_window import HwndInfo
+        window = GameWindow(Mock(), log)
+        window.configure({'exe': ['Game.exe'], 'hwnd_class': 'UnrealWindow',
+                          'top_hwnd_class': [{'regex': 'CLoginDlg_P_'}, 'Button']})
+        window._hwnd = 1
+        main = HwndInfo(1, r'C:\Game\Game.exe', 1920, 1080, 0, 0, 'Game', 'UnrealWindow', 1.0)
+        calls = []
+
+        def find_overlay_hwnds(main_info, top_hwnd_class):
+            calls.append((main_info, top_hwnd_class))
+            return list(overlays) + [main_info]
+
+        patches = [patch('ok.util.win32_window.find_overlay_hwnds', find_overlay_hwnds),
+                   patch('ok.util.win32_window.hwnd_info', lambda h, path=None: main._replace(full_path=path)),
+                   patch('ok.util.win32_window.get_exe_by_hwnd', lambda h: ('Game.exe', main.full_path, [])),
+                   patch('win32gui.IsWindow', lambda h: True),
+                   patch('win32gui.IsWindowVisible', lambda h: True),
+                   patch('win32gui.GetAncestor', lambda h, flag: {80: 70}.get(h, h))]
+        for p in patches:
+            p.start()
+            self.addCleanup(p.stop)
+        return window, calls, main
+
+    def overlay(self, hwnd, class_name):
+        from ok.util.win32_window import HwndInfo
+        return HwndInfo(hwnd, r'C:\Game\login.exe', 400, 300, 10, 10, '', class_name, 1.0)
+
+    def test_overlays_of_the_game_window_are_listed(self):
+        log = Mock()
+        button, dialog = self.overlay(80, 'Button'), self.overlay(70, 'CLoginDlg_P_1')
+        window, calls, main = self.make_window([button, dialog], log)
+        self.assertEqual([button, dialog, main], window.refresh_overlays())
+        main_info, patterns = calls[0]
+        self.assertEqual(main, main_info)
+        self.assertEqual('CLoginDlg_P_', patterns[0].pattern)
+        self.assertEqual({1, 70, 80}, window.game_windows())
+        # The Button child control is listed first; its dialog takes the foreground.
+        self.assertEqual(70, window.front_window())
+        log.assert_called_with("overlay windows: [(80, 'Button'), (70, 'CLoginDlg_P_1')]")
+
+    def test_without_overlays_the_game_takes_the_foreground(self):
+        window, _, main = self.make_window([])
+        self.assertEqual([main], window.refresh_overlays())
+        self.assertEqual(1, window.front_window())
+        self.assertEqual({1}, window.game_windows())
+
+    def test_lookup_is_throttled(self):
+        window, calls, _ = self.make_window([])
+        window.refresh_overlays()
+        window.refresh_overlays()
+        self.assertEqual(1, len(calls))
+        window.refresh_overlays(force=True)
+        self.assertEqual(2, len(calls))
+
+    def test_no_lookup_without_top_hwnd_class(self):
+        window, calls, _ = self.make_window([])
+        window.configure({'exe': ['Game.exe']})
+        window._hwnd = 1
+        self.assertIsNone(window.refresh_overlays())
+        self.assertEqual([], calls)
 
 
 class TestDeviceManagerChildSession(unittest.TestCase):
@@ -383,8 +515,8 @@ class TestDeviceManagerChildSession(unittest.TestCase):
         self.assertEqual(['WGC', 'BitBlt'], manager.available_capture_methods({'device': 'windows'}))
         self.assertEqual(['PostMessage', 'Pynput'], manager.available_interaction_methods({'device': 'windows'}))
         self.assertEqual('WGC', manager.get_preferred_capture())
-        self.assertEqual('Pynput', manager.get_preferred_interaction())
-        self.assertIs(PynputInteraction, manager.win_interaction_class)
+        self.assertEqual('PostMessage', manager.get_preferred_interaction())
+        self.assertIs(PostMessageInteraction, manager.win_interaction_class)
         # Saved config is untouched (temporary change only).
         self.assertEqual('ChildSession', cfg['capture'])
         self.assertEqual('ChildSession', cfg['interaction'])
@@ -396,40 +528,40 @@ class TestDeviceManagerChildSession(unittest.TestCase):
         self.assertEqual(['WGC', 'BitBlt'], cap_names)
         self.assertEqual(0, cap_index)
         self.assertEqual(['PostMessage', 'Pynput'], int_names)
-        self.assertEqual(1, int_index)
+        self.assertEqual(0, int_index)
 
         # Attempting to select ChildSession is ignored.
         manager.set_capture('ChildSession')
         manager.set_interaction('ChildSession')
         manager.start.assert_not_called()
         self.assertEqual('WGC', manager.get_preferred_capture())
-        self.assertEqual('Pynput', manager.get_preferred_interaction())
+        self.assertEqual('PostMessage', manager.get_preferred_interaction())
 
         # Picking another available option stays temporary without mutating saved config.
         manager.set_capture('BitBlt')
-        manager.set_interaction('PostMessage')
+        manager.set_interaction('Pynput')
         self.assertEqual('BitBlt', manager.get_preferred_capture())
-        self.assertEqual('PostMessage', manager.get_preferred_interaction())
-        self.assertIs(PostMessageInteraction, manager.win_interaction_class)
+        self.assertEqual('Pynput', manager.get_preferred_interaction())
+        self.assertIs(PynputInteraction, manager.win_interaction_class)
         self.assertEqual('ChildSession', cfg['capture'])
         self.assertEqual('ChildSession', cfg['interaction'])
         self.assertEqual([], writes)
 
     def test_app_in_child_session_resets_non_default_saved_selection_temporarily(self):
-        from ok.device.interaction import PynputInteraction
+        from ok.device.interaction import PostMessageInteraction
 
-        saved = {'preferred': 'pc', 'capture': 'BitBlt', 'interaction': 'PostMessage'}
+        saved = {'preferred': 'pc', 'capture': 'BitBlt', 'interaction': 'Pynput'}
         manager, cfg, writes = self._init_manager(saved, in_child=True)
         manager.device_dict = {'pc': {'device': 'windows'}}
 
         self.assertEqual('WGC', manager.get_preferred_capture())
-        self.assertEqual('Pynput', manager.get_preferred_interaction())
-        self.assertIs(PynputInteraction, manager.win_interaction_class)
+        self.assertEqual('PostMessage', manager.get_preferred_interaction())
+        self.assertIs(PostMessageInteraction, manager.win_interaction_class)
         self.assertEqual('BitBlt', cfg['capture'])
-        self.assertEqual('PostMessage', cfg['interaction'])
+        self.assertEqual('Pynput', cfg['interaction'])
         self.assertEqual([], writes)
 
-    def test_app_in_child_session_keeps_configured_interaction_when_pynput_not_configured(self):
+    def test_app_in_child_session_keeps_custom_default_when_pynput_is_available(self):
         from ok.device.interaction import PostMessageInteraction
 
         class CustomInteraction(PostMessageInteraction):
@@ -439,18 +571,32 @@ class TestDeviceManagerChildSession(unittest.TestCase):
             'windows': {
                 'exe': ['Game.exe'],
                 'capture_method': ['WGC', 'BitBlt'],
-                'interaction': [CustomInteraction],
+                'interaction': [CustomInteraction, 'Pynput'],
             },
         }
         saved = {'preferred': 'pc', 'capture': 'WGC', 'interaction': 'CustomInteraction'}
         manager, cfg, writes = self._init_manager(saved, in_child=True, app_config=app_cfg)
         manager.device_dict = {'pc': {'device': 'windows'}}
 
-        self.assertEqual(['CustomInteraction'], manager.available_interaction_methods({'device': 'windows'}))
+        self.assertEqual(['CustomInteraction', 'Pynput'], manager.available_interaction_methods({'device': 'windows'}))
         self.assertEqual('CustomInteraction', manager.get_preferred_interaction())
         self.assertIs(CustomInteraction, manager.win_interaction_class)
         self.assertEqual('CustomInteraction', cfg['interaction'])
         self.assertEqual([], writes)
+
+    def test_app_in_child_session_allows_pynput_as_default_or_fallback(self):
+        from ok.device.interaction import PynputInteraction
+
+        for interaction in (['Pynput', 'PostMessage'], 'Pynput', []):
+            with self.subTest(interaction=interaction):
+                app_config = {'windows': {'exe': ['Game.exe'], 'interaction': interaction}}
+                saved = {'preferred': 'pc', 'interaction': 'PostMessage'}
+                manager, cfg, writes = self._init_manager(saved, in_child=True, app_config=app_config)
+                manager.device_dict = {'pc': {'device': 'windows'}}
+                self.assertEqual('Pynput', manager.get_preferred_interaction())
+                self.assertIs(PynputInteraction, manager.win_interaction_class)
+                self.assertEqual('PostMessage', cfg['interaction'])
+                self.assertEqual([], writes)
 
     def test_pynput_interaction_keeps_game_on_top_in_child_session(self):
         from ok.device.interaction_methods.pynput import PynputInteraction
@@ -468,15 +614,29 @@ class TestDeviceManagerChildSession(unittest.TestCase):
         hwnd.bring_to_front.side_effect = bring_front
 
         with patch('ok.device.interaction_methods.pynput.is_admin', return_value=True):
-            interaction = PynputInteraction(Mock(), hwnd)
+            interaction = PynputInteraction(Mock(foreground_only=False), hwnd)
 
         self.assertTrue(interaction.keep_on_top)
+        # Capturing does not raise the game: WGC and BitBlt_RenderFull work while it is covered,
+        # so the user can use the app's own window while tasks only watch the screen.
         self.assertTrue(interaction.should_capture())
+        hwnd.bring_to_front.assert_not_called()
+
+        # Input does: it raises the game right before it goes out.
+        self.assertTrue(interaction.clickable())
         hwnd.bring_to_front.assert_called_once()
 
         # Already foreground: no extra bring_to_front call.
         self.assertTrue(interaction.clickable())
         hwnd.bring_to_front.assert_called_once()
+
+        # A capture that reads the screen still needs the game in front to get a frame.
+        state['foreground'] = False
+        screen_capture = Mock(foreground_only=True)
+        with patch('ok.device.interaction_methods.pynput.is_admin', return_value=True):
+            screen_interaction = PynputInteraction(screen_capture, hwnd)
+        self.assertTrue(screen_interaction.should_capture())
+        self.assertEqual(2, hwnd.bring_to_front.call_count)
 
         # Outside a child session, clickable() does not steal focus.
         hwnd_host = Mock()
@@ -507,7 +667,7 @@ class TestDeviceManagerChildSession(unittest.TestCase):
 
         self.assertEqual(2, hwnd.bring_to_front.call_count)
 
-    def test_hwnd_window_keeps_game_on_top_in_child_session_while_active(self):
+    def test_hwnd_window_does_not_raise_game_while_watching_it_in_child_session(self):
         import time
         from ok.device.capture_methods.hwnd_window import HwndWindow
 
@@ -547,7 +707,6 @@ class TestDeviceManagerChildSession(unittest.TestCase):
             win.mute_option = {}
             win.global_config = Mock()
             win._hwnd_title = ''
-            win._last_keep_on_top = -1.0
             dm = Mock()
             dm.in_child_session = in_child
             dm.capture_method = None
@@ -575,20 +734,10 @@ class TestDeviceManagerChildSession(unittest.TestCase):
                 patch('ok.device.capture_methods.hwnd_window.communicate'):
             win.do_update_window_size()
 
-        win.bring_to_front.assert_called_once()
-        self.assertTrue(win.visible)
-
-        # When paused (and no job), do not steal focus from the UI.
-        paused_win = make_window(in_child=True, device_kind='windows', paused=True)
-        self.assertFalse(paused_win._should_keep_on_top())
-
-        # When paused but running an active job, keep on top.
-        job_win = make_window(in_child=True, device_kind='windows', paused=True, current_job=object())
-        self.assertTrue(job_win._should_keep_on_top())
-
-        # Outside a child session or for non-Windows devices, do not keep on top.
-        self.assertFalse(make_window(in_child=False, device_kind='windows', paused=False)._should_keep_on_top())
-        self.assertFalse(make_window(in_child=True, device_kind='adb', paused=False)._should_keep_on_top())
+        # Only input raises the game (see PynputInteraction.clickable); watching it does not,
+        # so the user can work in the app's own window while tasks wait.
+        win.bring_to_front.assert_not_called()
+        self.assertFalse(win.visible)
 
     def test_hwnd_window_activate_falls_back_when_set_foreground_fails(self):
         from ok.device.capture_methods.hwnd_window import HwndWindow
@@ -813,6 +962,7 @@ class TestRdpViewOverlayClipping(unittest.TestCase):
         # ctypes.WinDLL is patched below; keep _gdi32() from caching that mock.
         stack.enter_context(patch('ok.ui.qt.child_session.rdp_view._gdi32', return_value=Mock()))
         stack.enter_context(patch('ok.ui.qt.child_session.rdp_view._mstsc', return_value=mstsc))
+        stack.enter_context(patch('ok.child_session.win_api.ensure_localhost_rdp_cert_trusted'))
         stack.enter_context(patch('ctypes.WinDLL', return_value=atl))
         stack.enter_context(patch('comtypes.client.GetEvents', return_value=Mock()))
         stack.enter_context(patch('ctypes.POINTER', return_value=FakeUnknown))
@@ -861,6 +1011,15 @@ class TestRdpViewOverlayClipping(unittest.TestCase):
         self.assertTrue(view._filter_installed)
         self.assertFalse(view.testAttribute(Qt.WidgetAttribute.WA_NativeWindow))
         self.assertFalse(container.testAttribute(Qt.WidgetAttribute.WA_NativeWindow))
+
+    def test_disconnect_cancels_in_progress_sign_in(self):
+        _window, _container, view = self._make_host()
+        stack, _user32, rdp = self._stub_rdp_backend()
+        with stack:
+            view.connect_session(1920, 1080, None, None)
+            self.assertFalse(view.is_connected)
+            view.disconnect_session()
+            rdp.Disconnect.assert_called_once()
 
     def test_hidden_connect_does_not_install_app_filter_until_shown(self):
         window, _container, view = self._make_host()
@@ -1181,8 +1340,8 @@ class TestRdpViewOverlayClipping(unittest.TestCase):
 
         with patch('ok.child_session.host.settings', return_value={}), \
                 patch('ok.child_session.host.sync_agent_config'), \
-                patch('ok.child_session.host.install_autostart'), \
-                patch('ok.child_session.host.remove_autostart'), \
+                patch('ok.child_session.host.install_autostart') as install, \
+                patch('ok.child_session.host.remove_autostart') as remove, \
                 patch('ok.child_session.host.StartupAppsLogonGuard'), \
                 patch('ok.child_session.win_api.is_enabled', return_value=True), \
                 patch('ok.child_session.win_api.child_session_id', return_value=None), \
@@ -1262,6 +1421,8 @@ class TestRdpViewOverlayClipping(unittest.TestCase):
                 with patch.object(tab, '_ask_password', side_effect=fake_ask):
                     tab.start_session(ask_password=True)
                 self.assertEqual([True], calls)
+                install.assert_not_called()
+                remove.assert_not_called()
             finally:
                 tab.dispose()
                 window.close()
@@ -1282,8 +1443,8 @@ class TestRdpViewOverlayClipping(unittest.TestCase):
         with rdp_stack, \
                 patch('ok.child_session.host.settings', return_value={'auto_connect': True}), \
                 patch('ok.child_session.host.sync_agent_config'), \
-                patch('ok.child_session.host.install_autostart'), \
-                patch('ok.child_session.host.remove_autostart'), \
+                patch('ok.child_session.host.install_autostart') as install, \
+                patch('ok.child_session.host.remove_autostart') as remove, \
                 patch('ok.child_session.host.StartupAppsLogonGuard'), \
                 patch('ok.child_session.win_api.is_enabled', return_value=True), \
                 patch('ok.child_session.win_api.child_session_id', return_value=None), \
@@ -1317,11 +1478,14 @@ class TestRdpViewOverlayClipping(unittest.TestCase):
                 self.assertFalse(pages.testAttribute(Qt.WidgetAttribute.WA_NativeWindow))
                 self.assertFalse(tab.view._native_visible)
                 self.assertFalse(tab.view._filter_installed)
+                install.assert_called_once_with(tab.project)
+                remove.assert_not_called()
             finally:
                 tab.dispose()
                 window.close()
                 window.deleteLater()
                 QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+            remove.assert_called_once_with(tab.project)
 
     def test_passwordless_connect_skips_credentials_and_pretrusts_cert(self):
         window, _container, view = self._make_host()
@@ -1355,7 +1519,7 @@ class TestRdpViewOverlayClipping(unittest.TestCase):
         with rdp_stack, \
                 patch('ok.child_session.host.settings', return_value={}), \
                 patch('ok.child_session.host.sync_agent_config'), \
-                patch('ok.child_session.host.remove_autostart') as remove_auto, \
+                patch('ok.child_session.host.install_autostart', side_effect=OSError('startup folder unavailable')) as install_auto, \
                 patch('ok.child_session.host.StartupAppsLogonGuard') as guard_cls, \
                 patch('ok.child_session.win_api.is_enabled', return_value=True), \
                 patch('ok.child_session.win_api.ensure_localhost_rdp_cert_trusted', return_value=True), \
@@ -1372,7 +1536,7 @@ class TestRdpViewOverlayClipping(unittest.TestCase):
                 with patch.object(tab, '_ask_password') as ask:
                     tab.start_session()
                 ask.assert_not_called()
-                remove_auto.assert_called_once_with(tab.project)
+                install_auto.assert_called_once_with(tab.project)
                 guard_cls.assert_called_once()
                 rdp.Connect.assert_called_once()
                 self.assertTrue(tab._tried_passwordless)
@@ -1433,10 +1597,11 @@ class TestChildSessionLauncher(unittest.TestCase):
     def test_credentials_load_for_connect_falls_back_to_termsrv(self):
         from ok.child_session import credentials
 
-        def fake_read(target):
+        def fake_read(target, allow_blank=False):
             return ('LOCAL\\alice', 'pw') if target == 'TERMSRV/localhost' else None
 
-        with patch.object(credentials, '_read_target', side_effect=fake_read):
+        with patch.object(credentials, '_read_target', side_effect=fake_read), \
+                patch.object(credentials, '_read_fallback', return_value=None):
             self.assertEqual(('LOCAL\\alice', 'pw'), credentials.load_for_connect())
 
     def test_agent_cli_launch_helper_mode(self):
@@ -1447,6 +1612,387 @@ class TestChildSessionLauncher(unittest.TestCase):
             rc = agent.main(['--project', r'E:\proj', '--launch-helper', '9', '--no-elevate'])
         self.assertEqual(0, rc)
         run_sys.assert_called_once_with(9, os.path.abspath(r'E:\proj'), elevate=False)
+
+
+class TestSessionState(unittest.TestCase):
+    def test_session_state_queries_wts_connect_state(self):
+        import win32ts
+        from ok.child_session import win_api
+
+        state = win32ts.WTSDisconnected.to_bytes(4, 'little')
+        with patch.object(win_api, '_session_info', return_value=state) as query:
+            self.assertEqual('Disconnected', win_api.session_state(16))
+        query.assert_called_once_with(16, win32ts.WTSConnectState)
+
+
+class TestBlankPasswordPolicy(unittest.TestCase):
+    def check(self, value=None, value_type=None, missing=False):
+        import winreg
+        from ok.child_session import win_api
+        key = Mock()
+        key.__enter__ = Mock(return_value=key)
+        key.__exit__ = Mock(return_value=False)
+        query = Mock(side_effect=FileNotFoundError) if missing else Mock(return_value=(value, value_type))
+        with patch('winreg.OpenKey', return_value=key), patch('winreg.QueryValueEx', query):
+            return win_api.blank_password_remote_logon_blocked()
+
+    def test_missing_value_blocks_like_windows(self):
+        self.assertTrue(self.check(missing=True))
+
+    def test_policy_on_and_off(self):
+        import winreg
+        self.assertTrue(self.check(1, winreg.REG_DWORD))
+        self.assertFalse(self.check(0, winreg.REG_DWORD))
+        self.assertTrue(self.check('0', winreg.REG_SZ))
+
+
+class TestTermServiceRestart(unittest.TestCase):
+    def test_restart_means_a_new_or_stopped_service_process(self):
+        from ok.child_session.win_api import is_termservice_restart
+        self.assertTrue(is_termservice_restart(100, 200))
+        self.assertTrue(is_termservice_restart(100, 0))
+        self.assertFalse(is_termservice_restart(100, 100))
+        self.assertFalse(is_termservice_restart(100, None))  # unreadable now: not a known restart
+        self.assertFalse(is_termservice_restart(None, 200))  # never connected
+        self.assertFalse(is_termservice_restart(0, 200))
+
+
+class TestCredentialFallback(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        self.folder = tempfile.mkdtemp()
+        self.store = {}
+        patches = [
+            patch('ok.child_session.protocol.state_dir', return_value=self.folder),
+            patch('win32cred.CredRead', self.cred_read),
+            patch('win32cred.CredDelete', self.cred_delete),
+        ]
+        for p in patches:
+            p.start()
+            self.addCleanup(p.stop)
+        self.addCleanup(lambda: __import__('shutil').rmtree(self.folder, ignore_errors=True))
+
+    def cred_read(self, target, cred_type):
+        import win32cred
+        if cred_type != win32cred.CRED_TYPE_GENERIC or target not in self.store:
+            raise Exception('not found')
+        user, password = self.store[target]
+        return {'UserName': user, 'CredentialBlob': password.encode('utf-16-le')}
+
+    def cred_write(self, cred, flags):
+        self.store[cred['TargetName']] = (cred['UserName'], cred['CredentialBlob'])
+
+    def cred_delete(self, target, cred_type, flags):
+        if self.store.pop(target, None) is None:
+            raise Exception('not found')
+
+    def test_saved_in_a_dpapi_file_when_credential_manager_refuses(self):
+        from ok.child_session import credentials
+        with patch('win32cred.CredWrite', side_effect=Exception(1312, 'CredWrite', 'no logon session')):
+            credentials.save('PC\\user', 'secret')
+        path = credentials.fallback_path()
+        with open(path, 'rb') as f:
+            self.assertNotIn(b'secret', f.read())
+        self.assertEqual(('PC\\user', 'secret'), credentials.load())
+        self.assertEqual(('PC\\user', 'secret'), credentials.load_for_connect())
+        self.assertTrue(credentials.forget())
+        self.assertIsNone(credentials.load())
+        self.assertFalse(os.path.exists(path))
+
+    def test_credential_manager_save_drops_an_old_fallback_file(self):
+        from ok.child_session import credentials
+        with patch('win32cred.CredWrite', side_effect=Exception('refused')):
+            credentials.save('PC\\user', 'old')
+        with patch('win32cred.CredWrite', self.cred_write):
+            credentials.save('PC\\user', 'new')
+        self.assertFalse(os.path.exists(credentials.fallback_path()))
+        self.assertEqual(('PC\\user', 'new'), credentials.load())
+
+    def test_only_our_own_entry_may_hold_a_blank_password(self):
+        from ok.child_session import credentials
+        self.store['TERMSRV/localhost'] = ('PC\\user', '')
+        self.assertIsNone(credentials.load_for_connect())
+        self.store[credentials.CRED_TARGET] = ('PC\\user', '')
+        self.assertEqual(('PC\\user', ''), credentials.load_for_connect())
+
+
+class TestSignOutChildSession(unittest.TestCase):
+    def test_remote_desktop_service_signs_out_first(self):
+        client = Mock()
+        with patch('ok.child_session.win_api.child_session_id', return_value=16), \
+                patch('ok.child_session.win_api.logoff', return_value=True) as logoff:
+            self.assertTrue(host.sign_out_child_session(client))
+        logoff.assert_called_once_with(16, wait=False)
+        client.try_call.assert_not_called()
+
+    def test_agent_signs_out_while_the_service_is_down(self):
+        client = Mock()
+        client.try_call.return_value = {'ok': True}
+        with patch('ok.child_session.win_api.child_session_id', return_value=None), \
+                patch('ok.child_session.win_api.logoff') as logoff:
+            self.assertTrue(host.sign_out_child_session(client))
+        logoff.assert_not_called()
+        client.try_call.assert_called_once_with('sign_out')
+
+    def test_reports_failure_when_neither_can_sign_out(self):
+        client = Mock()
+        client.try_call.return_value = None
+        with patch('ok.child_session.win_api.child_session_id', return_value=16), \
+                patch('ok.child_session.win_api.logoff', return_value=False):
+            self.assertFalse(host.sign_out_child_session(client))
+
+
+class TestChildSessionTabRecovery(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from PySide6.QtWidgets import QApplication
+        cls.app = QApplication.instance() or QApplication([])
+
+    def make_tab(self):
+        from PySide6.QtCore import QEvent
+        from PySide6.QtWidgets import QApplication
+        from ok.ui.qt.child_session.child_session_tab import ChildSessionTab
+        dm = Mock()
+        dm.get_preferred_device.return_value = None
+        dm.child_session_client.return_value.try_call.return_value = None
+        patches = [patch('ok.child_session.host.settings', return_value={}),
+                   patch('ok.child_session.host.sync_agent_config'),
+                   patch('ok.child_session.host.remove_autostart', return_value=True),
+                   patch('ok.child_session.win_api.is_enabled', return_value=True),
+                   patch('ok.ui.qt.child_session.child_session_tab._ensure_own_audio_muted'),
+                   patch('ok.ui.qt.child_session.child_session_tab.ChildSessionTab.refresh'),
+                   patch('ok.ui.qt.child_session.child_session_tab.show_toast')]
+        for p in patches:
+            p.start()
+            self.addCleanup(p.stop)
+        tab = ChildSessionTab({'child_session': {'resolution': (1920, 1080)}, 'windows': {'exe': 'g.exe'}}, dm)
+
+        def cleanup():
+            tab.dispose()
+            tab.deleteLater()
+            QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        self.addCleanup(cleanup)
+        return tab
+
+    @patch('ok.ui.qt.child_session.child_session_tab.ChildSessionTab._start_agent_launcher', Mock())
+    def test_service_crash_waits_for_the_service_and_reconnects(self):
+        tab = self.make_tab()
+        tab.view.is_connected = True
+        with patch('ok.child_session.win_api.termservice_pid', return_value=100):
+            tab._on_login_complete()
+        with patch('ok.child_session.win_api.termservice_pid', return_value=0):
+            tab._on_disconnected(2308)
+        self.assertTrue(tab.reconnect_timer.isActive())
+        with patch('ok.child_session.win_api.termservice_pid', return_value=0), \
+                patch.object(tab, 'start_session') as start:
+            tab._poll_reconnect()
+            start.assert_not_called()
+        self.assertTrue(tab.reconnect_timer.isActive())
+        with patch('ok.child_session.win_api.termservice_pid', return_value=200), \
+                patch.object(tab, 'start_session') as start:
+            tab._poll_reconnect()
+            start.assert_called_once_with()
+        self.assertFalse(tab.reconnect_timer.isActive())
+
+    def start_pending_session(self):
+        from ok.child_session import host
+        tab = self.make_tab()
+        tab.window = lambda: object()
+        with patch('ok.child_session.credentials.load_for_connect', return_value=None), \
+                patch('ok.child_session.host.install_autostart') as install, \
+                patch('ok.child_session.host.StartupAppsLogonGuard'), \
+                patch.object(tab.view, 'connect_session') as connect:
+            tab.start_session()
+            install.assert_called_once_with(tab.project)
+            connect.assert_called_once()
+            host.remove_autostart.assert_not_called()
+        return tab
+
+    def test_agent_response_cleans_up_shortcut_after_direct_launch_or_fallback(self):
+        from ok.ui.qt.child_session import child_session_tab
+        for success in (True, False):
+            with self.subTest(direct_launch=success):
+                tab = self.start_pending_session()
+                tab.view.is_connected = True
+                result = (success, 'started' if success else 'launch denied')
+                with patch('ok.child_session.win_api.child_session_id', return_value=42), \
+                        patch('ok.child_session.launcher.launch_agent_in_session', return_value=result) as launch:
+                    tab._launch_agent_worker(tab._launch_generation, True)
+                launch.assert_called_once()
+                tab._apply_status({'generation': tab._launch_generation - 1, 'agent': {'elevated': True}})
+                tab._apply_status({'enabled': True, 'session': 42, 'agent': None})
+                if not success:
+                    self.assertEqual('launch denied', tab._agent_launch_error)
+                    self.assertEqual(child_session_tab._tr('Not started'), tab.state_pill.text())
+                child_session_tab.host.remove_autostart.assert_not_called()
+                tab._apply_status({'enabled': True, 'session': 42, 'agent': {'elevated': True}})
+                self.assertEqual(child_session_tab._tr('Running'), tab.state_pill.text())
+                self.assertIsNone(tab._agent_launch_error)
+                child_session_tab.host.remove_autostart.assert_called_once_with(tab.project)
+                tab._on_disconnected(1)
+                child_session_tab.host.remove_autostart.assert_called_once_with(tab.project)
+
+    def test_interrupted_sign_in_expires_and_rejects_late_login(self):
+        tab = self.start_pending_session()
+        guard = tab._startup_guard
+        with patch.object(tab.view, 'disconnect_session') as disconnect, \
+                patch.object(tab, '_start_agent_launcher') as launch:
+            tab.agent_timeout.timeout.emit()
+            disconnect.assert_called_once()
+            tab._on_login_complete()
+            launch.assert_not_called()
+        host.remove_autostart.assert_called_once_with(tab.project)
+        guard.restore.assert_called_once()
+        self.assertFalse(tab._starting)
+
+    def test_existing_agent_skips_direct_launch(self):
+        tab = self.start_pending_session()
+        tab.device_manager.child_session_client().try_call.return_value = {'ok': True}
+        with patch('ok.child_session.win_api.child_session_id', return_value=42), \
+                patch('ok.child_session.launcher.launch_agent_in_session') as launch:
+            tab._launch_agent_worker(tab._launch_generation, True)
+            launch.assert_not_called()
+
+    def test_unresponsive_agent_expires_shortcut_and_late_response_recovers(self):
+        tab = self.start_pending_session()
+        tab.view.is_connected = True
+        failed = Mock()
+        tab.agent_launch_failed.connect(failed)
+        with patch('ok.child_session.win_api.child_session_id', return_value=42), \
+                patch('ok.child_session.launcher.launch_agent_in_session', return_value=(True, 'spawned')):
+            tab._launch_agent_worker(tab._launch_generation, True)
+        self.assertTrue(tab.agent_timeout.isActive())
+        tab.agent_timeout.timeout.emit()
+        failed.assert_called_once()
+        host.remove_autostart.assert_called_once_with(tab.project)
+        tab._apply_status({'session': 42, 'agent': {'elevated': True}})
+        tab._on_agent_launch_failed(tab._launch_generation, 'late error')
+        self.assertIsNone(tab._agent_launch_error)
+        self.assertFalse(tab.agent_timeout.isActive())
+        failed.assert_called_once()
+
+    def test_denial_and_missing_fallback_clean_up_once(self):
+        tab = self.start_pending_session()
+        tab.view.is_connected = True
+        failed = Mock()
+        tab.agent_launch_failed.connect(failed)
+        with patch('ok.child_session.win_api.child_session_id', return_value=42), \
+                patch('ok.child_session.launcher.launch_agent_in_session', return_value=(False, 'denied')):
+            tab._launch_agent_worker(tab._launch_generation, True)
+        host.remove_autostart.assert_not_called()
+        tab.agent_timeout.timeout.emit()
+        failed.assert_called_once_with('denied')
+        host.remove_autostart.assert_called_once_with(tab.project)
+
+    def test_disconnect_during_ping_prevents_launch(self):
+        tab = self.start_pending_session()
+        tab.device_manager.child_session_client().try_call.side_effect = lambda cmd: tab._on_disconnected(1)
+        with patch('ok.child_session.win_api.child_session_id', return_value=42), \
+                patch('ok.child_session.launcher.launch_agent_in_session') as launch:
+            tab._launch_agent_worker(tab._launch_generation, True)
+        launch.assert_not_called()
+
+    def test_reconnect_can_launch_while_previous_worker_is_still_pending(self):
+        tab = self.start_pending_session()
+        with patch('ok.ui.qt.child_session.child_session_tab.threading.Thread') as worker:
+            tab._on_connected()
+            tab._on_disconnected(1)
+            tab._on_connected()
+            tab._start_agent_launcher()
+        self.assertEqual(2, worker.call_count)
+
+    def test_cleanup_retries_when_shortcut_was_locked(self):
+        tab = self.start_pending_session()
+        tab.view.is_connected = True
+        host.remove_autostart.side_effect = [False, True]
+        for _ in range(3):
+            tab._apply_status({'session': 42, 'agent': {'elevated': True}})
+        self.assertEqual(2, host.remove_autostart.call_count)
+
+    def test_stop_cleans_up_pending_shortcut_before_disconnect_callback(self):
+        from ok.child_session import host
+        tab = self.start_pending_session()
+        with patch.object(tab.view, 'disconnect_session'), patch.object(host, 'sign_out_child_session'):
+            tab.stop_session()
+        host.remove_autostart.assert_called_once_with(tab.project)
+        tab._on_disconnected(1)
+        host.remove_autostart.assert_called_once_with(tab.project)
+        with patch.object(tab, '_start_agent_launcher') as start:
+            tab._on_connected()
+            start.assert_not_called()
+
+    def test_disconnect_during_sign_in_cleans_up_pending_shortcut(self):
+        from ok.child_session import host
+        tab = self.start_pending_session()
+        generation = tab._launch_generation
+        tab._on_disconnected(1)
+        host.remove_autostart.assert_called_once_with(tab.project)
+        tab._on_agent_launch_failed(generation, 'late failure')
+        self.assertIsNone(tab._agent_launch_error)
+
+    def test_stopped_service_is_started_after_a_while(self):
+        tab = self.make_tab()
+        tab._begin_reconnect()
+        tab._reconnect_started -= 20
+        with patch('ok.child_session.win_api.termservice_pid', return_value=0), \
+                patch('ok.child_session.win_api.start_termservice', return_value=True) as start_service:
+            tab._poll_reconnect()
+            tab._poll_reconnect()
+        start_service.assert_called_once_with()
+
+    def test_gives_up_after_the_timeout(self):
+        tab = self.make_tab()
+        tab._begin_reconnect()
+        tab._reconnect_deadline = 0
+        with patch('ok.child_session.win_api.termservice_pid', return_value=0), \
+                patch.object(tab, 'start_session') as start:
+            tab._poll_reconnect()
+        start.assert_not_called()
+        self.assertFalse(tab.reconnect_timer.isActive())
+
+    @patch('ok.ui.qt.child_session.child_session_tab.ChildSessionTab._start_agent_launcher', Mock())
+    def test_other_disconnects_do_not_reconnect(self):
+        tab = self.make_tab()
+        tab.view.is_connected = True
+        with patch('ok.child_session.win_api.termservice_pid', return_value=100):
+            tab._on_login_complete()
+            tab._on_disconnected(3)
+        self.assertFalse(tab.reconnect_timer.isActive())
+
+    @patch('ok.ui.qt.child_session.child_session_tab.ChildSessionTab._start_agent_launcher', Mock())
+    def test_user_stop_does_not_reconnect(self):
+        tab = self.make_tab()
+        tab.view.is_connected = True
+        with patch('ok.child_session.win_api.termservice_pid', return_value=100):
+            tab._on_login_complete()
+        tab._stopping = True
+        with patch('ok.child_session.win_api.termservice_pid', return_value=0):
+            tab._on_disconnected(1)
+        self.assertFalse(tab.reconnect_timer.isActive())
+
+    def test_saved_blank_password_is_dropped_while_windows_blocks_it(self):
+        from ok.ui.qt.child_session import child_session_tab
+        tab = self.make_tab()
+        tab.window = lambda: object()
+        with patch('ok.child_session.credentials.load_for_connect', return_value=('PC\\user', '')), \
+                patch('ok.child_session.credentials.forget') as forget, \
+                patch('ok.child_session.win_api.blank_password_remote_logon_blocked', return_value=True), \
+                patch.object(tab.view, 'connect_session') as connect:
+            tab.start_session()
+        forget.assert_called_once_with()
+        connect.assert_not_called()
+        child_session_tab.show_toast.assert_called()
+
+    def test_saved_blank_password_connects_when_windows_allows_it(self):
+        tab = self.make_tab()
+        tab.window = lambda: object()
+        with patch('ok.child_session.credentials.load_for_connect', return_value=('PC\\user', '')), \
+                patch('ok.child_session.win_api.blank_password_remote_logon_blocked', return_value=False), \
+                patch('ok.child_session.host.install_autostart'), \
+                patch('ok.child_session.host.StartupAppsLogonGuard'), \
+                patch.object(tab.view, 'connect_session') as connect:
+            tab.start_session()
+        connect.assert_called_once_with(1920, 1080, 'PC\\user', '')
 
 
 if __name__ == '__main__':

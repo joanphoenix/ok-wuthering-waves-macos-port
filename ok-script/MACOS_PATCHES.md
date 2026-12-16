@@ -45,7 +45,7 @@ These modules import `win32api`, `win32gui`, `ctypes.windll`, `winreg` or simila
 - `ok/device/capture_methods/bitblt_utils.py`
 - `ok/device/capture_methods/browser.py`
 - `ok/device/capture_methods/desktop_duplication.py`
-- `ok/device/capture_methods/hwnd_window.py`: also uses `window_macos` to find the game window.
+- `ok/device/capture_methods/hwnd_window.py`: also uses `window_macos` to find the game window, and `try_resize_to` reads the screen size from `window_macos` on macOS.
 - `ok/device/capture_methods/update.py`: also picks the macOS capture method.
 - `ok/device/capture_methods/windows_graphics.py`
 - `ok/device/interaction_methods/foreground_post_message.py`

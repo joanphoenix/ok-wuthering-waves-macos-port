@@ -1,5 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!DOCTYPE TS>
+<?xml version='1.0' encoding='utf-8'?>
 <TS version="2.1" language="zh_TW" sourcelanguage="en_US">
     <context>
         <name>@default</name>
@@ -1786,6 +1785,30 @@
             <translation>選填群組編碼，留空則僅傳送給自己</translation>
         </message>
         <message>
+            <source>ntfy Notification</source>
+            <translation>ntfy 通知</translation>
+        </message>
+        <message>
+            <source>ntfy Topic URL</source>
+            <translation>ntfy 主題網址</translation>
+        </message>
+        <message>
+            <source>ntfy Access Token</source>
+            <translation>ntfy 存取權杖</translation>
+        </message>
+        <message>
+            <source>Send notifications through ntfy (ntfy.sh or a self-hosted server)</source>
+            <translation>透過 ntfy（ntfy.sh 或自架伺服器）傳送通知</translation>
+        </message>
+        <message>
+            <source>Full topic URL, e.g. https://ntfy.sh/your-topic</source>
+            <translation>完整主題網址，例如 https://ntfy.sh/your-topic</translation>
+        </message>
+        <message>
+            <source>Optional access token; leave empty for public topics</source>
+            <translation>選填存取權杖，公開主題請留空</translation>
+        </message>
+        <message>
             <source>Choose where notifications are delivered. Notifications always appear in the app; enable any additional providers you want to receive them.</source>
             <translation>選擇通知的傳送位置。通知一律會顯示在應用程式內；請啟用您希望額外接收通知的服務。</translation>
         </message>
@@ -2162,6 +2185,18 @@ Critical: sound even in silent mode</source>
         <message>
             <source>Child session is not ready. Open the Child Session tab and connect.</source>
             <translation>子工作階段未就緒。請開啟「子工作階段」頁面並連線。</translation>
+        </message>
+        <message>
+            <source>Resize Game Window To</source>
+            <translation>遊戲視窗調整為</translation>
+        </message>
+        <message>
+            <source>Only When Unsupported</source>
+            <translation>僅在解析度不支援時</translation>
+        </message>
+        <message>
+            <source>Size the game window is resized to and kept at after the game starts. The --resize command line argument overrides it</source>
+            <translation>遊戲啟動後將遊戲視窗調整並保持為此尺寸。命令列參數 --resize 優先於此設定</translation>
         </message>
     </context>
     <context>
@@ -4246,6 +4281,18 @@ Critical: sound even in silent mode</source>
         <message>
             <source>game: {title} {width}x{height}</source>
             <translation>遊戲：{title} {width}x{height}</translation>
+        </message>
+        <message>
+            <source>This Windows account has no password, and Windows lets accounts without a password sign in only at the computer itself, not to a child session. Set a password for your Windows account, then start again.</source>
+            <translation>此 Windows 帳戶沒有密碼，Windows 只允許無密碼帳戶在本機直接登入，不能登入子工作階段。請為 Windows 帳戶設定密碼後再啟動。</translation>
+        </message>
+        <message>
+            <source>The Remote Desktop service restarted. Reconnecting to the child session...</source>
+            <translation>遠端桌面服務已重新啟動，正在重新連線子工作階段...</translation>
+        </message>
+        <message>
+            <source>The Remote Desktop service did not restart. Start the child session again later.</source>
+            <translation>遠端桌面服務沒有重新啟動，請稍後再次啟動子工作階段。</translation>
         </message>
     </context>
     <context>

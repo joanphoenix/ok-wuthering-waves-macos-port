@@ -1,5 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!DOCTYPE TS>
+<?xml version='1.0' encoding='utf-8'?>
 <TS version="2.1" language="zh_CN" sourcelanguage="en_US">
     <context>
         <name>@default</name>
@@ -1788,6 +1787,30 @@
             <translation>可选的群组编码，留空则仅发送给自己</translation>
         </message>
         <message>
+            <source>ntfy Notification</source>
+            <translation>ntfy 通知</translation>
+        </message>
+        <message>
+            <source>ntfy Topic URL</source>
+            <translation>ntfy 主题网址</translation>
+        </message>
+        <message>
+            <source>ntfy Access Token</source>
+            <translation>ntfy 访问令牌</translation>
+        </message>
+        <message>
+            <source>Send notifications through ntfy (ntfy.sh or a self-hosted server)</source>
+            <translation>通过 ntfy（ntfy.sh 或自建服务器）发送通知</translation>
+        </message>
+        <message>
+            <source>Full topic URL, e.g. https://ntfy.sh/your-topic</source>
+            <translation>完整主题网址，例如 https://ntfy.sh/your-topic</translation>
+        </message>
+        <message>
+            <source>Optional access token; leave empty for public topics</source>
+            <translation>选填访问令牌，公开主题请留空</translation>
+        </message>
+        <message>
             <source>Choose where notifications are delivered. Notifications always appear in the app; enable any additional providers you want to receive them.</source>
             <translation>选择通知的发送位置。通知始终会显示在应用内；请启用您希望额外接收通知的服务。</translation>
         </message>
@@ -2164,6 +2187,18 @@ Critical: sound even in silent mode</source>
         <message>
             <source>Child session is not ready. Open the Child Session tab and connect.</source>
             <translation>子会话未就绪。请打开“子会话”页面并连接。</translation>
+        </message>
+        <message>
+            <source>Resize Game Window To</source>
+            <translation>游戏窗口调整为</translation>
+        </message>
+        <message>
+            <source>Only When Unsupported</source>
+            <translation>仅在分辨率不支持时</translation>
+        </message>
+        <message>
+            <source>Size the game window is resized to and kept at after the game starts. The --resize command line argument overrides it</source>
+            <translation>游戏启动后将游戏窗口调整并保持为此尺寸。命令行参数 --resize 优先于此设置</translation>
         </message>
     </context>
     <context>
@@ -4248,6 +4283,18 @@ Critical: sound even in silent mode</source>
         <message>
             <source>game: {title} {width}x{height}</source>
             <translation>游戏：{title} {width}x{height}</translation>
+        </message>
+        <message>
+            <source>This Windows account has no password, and Windows lets accounts without a password sign in only at the computer itself, not to a child session. Set a password for your Windows account, then start again.</source>
+            <translation>此 Windows 账户没有密码，Windows 只允许无密码账户在本机直接登录，不能登录子会话。请为 Windows 账户设置密码后再启动。</translation>
+        </message>
+        <message>
+            <source>The Remote Desktop service restarted. Reconnecting to the child session...</source>
+            <translation>远程桌面服务已重启，正在重新连接子会话...</translation>
+        </message>
+        <message>
+            <source>The Remote Desktop service did not restart. Start the child session again later.</source>
+            <translation>远程桌面服务没有重新启动，请稍后再次启动子会话。</translation>
         </message>
     </context>
     <context>
