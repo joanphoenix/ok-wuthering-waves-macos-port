@@ -4,8 +4,8 @@ A macOS (Apple Silicon) port of [ok-wuthering-waves](https://github.com/ok-oldki
 
 | Version | |
 | --- | --- |
-| Upstream release | [v3.8.26](https://github.com/ok-oldking/ok-wuthering-waves/releases/tag/v3.8.26) |
-| Vendored engine | **ok-script 3.0.26**, plus the macOS changes in [ok-script/MACOS_PATCHES.md](ok-script/MACOS_PATCHES.md) |
+| Upstream release | [v3.8.31](https://github.com/ok-oldking/ok-wuthering-waves/releases/tag/v3.8.31) |
+| Vendored engine | **ok-script 3.0.27**, plus the macOS changes in [ok-script/MACOS_PATCHES.md](ok-script/MACOS_PATCHES.md) |
 | Recorded in | [`.github/upstream.json`](.github/upstream.json), which the sync tooling keeps up to date |
 
 > [!WARNING]
@@ -73,9 +73,16 @@ A task being in the list does not mean every task and character rotation has bee
 
 With [Homebrew](https://docs.brew.sh/Installation):
 
+<<<<<<< ours
 ```bash
 brew install git python@3.12
 ```
+=======
+如果 GitHub 下载较慢，可以从 [百度网盘](https://pan.baidu.com/s/1-Hi0nBcLW9dZvg3zSpENng?pwd=vjg2)（提取码 `vjg2`）或 [夸克网盘](https://pan.quark.cn/s/1315d900b582) 免费下载 ok-ww。
+
+## ✨ 主要功能
+<img width="1217" height="945" alt="ok-ww 界面演示" src="readme/demo.webp" />
+>>>>>>> theirs
 
 Any other Python 3.12 works too, as long as `python3.12` is on your PATH. Another Python version won't pass the launcher's check.
 

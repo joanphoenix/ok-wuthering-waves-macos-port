@@ -1,5 +1,9 @@
 import ctypes
+<<<<<<< ours
 import sys
+=======
+import time
+>>>>>>> theirs
 
 import cv2
 import numpy as np
@@ -12,6 +16,7 @@ else:
     win32gui = None
     win32ui = None
 
+from ok import _native
 from ok.util.logger import Logger
 
 logger = Logger.get_logger(__name__)
@@ -24,6 +29,10 @@ PBYTE = ctypes.POINTER(ctypes.c_ubyte)
 
 BGRA_CHANNEL_COUNT = 4
 
+# A failed native capture is often transient (a window being recreated), so
+# fall back to pywin32 for a while and then try the native path again.
+NATIVE_RETRY_DELAY = 10.0
+
 
 def try_delete_dc(dc):
     if dc is not None:
@@ -35,7 +44,30 @@ def try_delete_dc(dc):
 
 
 
+def _close_native(context):
+    session = getattr(context, '_native_bitblt', None)
+    if session is not None:
+        session.close()
+        context._native_bitblt = None
+
+
+def _native_frame(context, hwnd, width, height, x, y):
+    if _native.BitBltSession is None or time.monotonic() < getattr(context, '_native_retry_at', 0.0):
+        return None
+    try:
+        session = getattr(context, '_native_bitblt', None)
+        if session is None:
+            session = context._native_bitblt = _native.BitBltSession()
+        return session.capture(hwnd, x, y, width, height)
+    except (RuntimeError, OSError, TypeError, ValueError) as exc:
+        logger.warning(f'Native BitBlt failed, using pywin32 for {NATIVE_RETRY_DELAY:g}s: {exc}')
+        _close_native(context)
+        context._native_retry_at = time.monotonic() + NATIVE_RETRY_DELAY
+        return None
+
+
 def clean_up_bitblt(context):
+    _close_native(context)
     try_delete_dc(context.dc_object)
     try_delete_dc(context.compatible_dc)
     if context.window_dc and context.last_hwnd > 0:
@@ -63,7 +95,11 @@ def capture_by_bitblt(context, hwnd, width, height, x, y, render_full_content):
         logger.error(f'capture_by_bitblt invalid params: hwnd={hwnd}, w={width}, h={height}')
         return None
 
-    #logger.debug(f'capture_by_bitblt hwnd={hwnd} size={width}x{height} offset={x},{y} render={render_full_content}')
+    # RenderFull relies on the legacy PrintWindow path.
+    if not render_full_content:
+        frame = _native_frame(context, hwnd, width, height, x, y)
+        if frame is not None:
+            return frame
 
     try:
         if context.last_hwnd != hwnd or context.last_height != height or context.last_width != width:
@@ -103,6 +139,7 @@ def capture_by_bitblt(context, hwnd, width, height, x, y, render_full_content):
 
 
 def clean_up_desktop_bitblt(context):
+    _close_native(context)
     try_delete_dc(context.dc_object)
     try_delete_dc(context.compatible_dc)
     if context.window_dc:
@@ -129,6 +166,9 @@ def capture_desktop_by_bitblt(context, width, height, x, y):
         logger.error(f'capture_desktop_by_bitblt invalid params: w={width}, h={height}')
         return None
 
+    frame = _native_frame(context, 0, width, height, x, y)
+    if frame is not None:
+        return frame
     try:
         if context.last_height != height or context.last_width != width:
             clean_up_desktop_bitblt(context)

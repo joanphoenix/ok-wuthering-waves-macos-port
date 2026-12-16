@@ -222,7 +222,9 @@ class RdpView(QWidget):
             advanced.RedirectPrinters = False
         except Exception:
             pass
-        if user_name and password:
+        # The password may be blank: start_session only lets one through when Windows
+        # allows blank-password remote sign-ins.
+        if user_name and password is not None:
             sep = user_name.find('\\')
             if 0 < sep < len(user_name) - 1:
                 try:
@@ -245,9 +247,10 @@ class RdpView(QWidget):
             raise
 
     def disconnect_session(self):
+        active = self._session_active or self.is_connected
         self._session_active = False
         self._sync_native_window()
-        if self._rdp is not None and self.is_connected:
+        if self._rdp is not None and active:
             try:
                 self._rdp.Disconnect()
             except Exception as e:

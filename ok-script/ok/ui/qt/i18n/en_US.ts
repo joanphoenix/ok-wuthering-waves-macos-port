@@ -1,5 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!DOCTYPE TS>
+<?xml version='1.0' encoding='utf-8'?>
 <TS version="2.1" language="en_US" sourcelanguage="en_US">
     <context>
         <name>@default</name>
@@ -1792,6 +1791,30 @@
             <translation>Optional group code; leave empty to send only to yourself</translation>
         </message>
         <message>
+            <source>ntfy Notification</source>
+            <translation>ntfy Notification</translation>
+        </message>
+        <message>
+            <source>ntfy Topic URL</source>
+            <translation>ntfy Topic URL</translation>
+        </message>
+        <message>
+            <source>ntfy Access Token</source>
+            <translation>ntfy Access Token</translation>
+        </message>
+        <message>
+            <source>Send notifications through ntfy (ntfy.sh or a self-hosted server)</source>
+            <translation>Send notifications through ntfy (ntfy.sh or a self-hosted server)</translation>
+        </message>
+        <message>
+            <source>Full topic URL, e.g. https://ntfy.sh/your-topic</source>
+            <translation>Full topic URL, e.g. https://ntfy.sh/your-topic</translation>
+        </message>
+        <message>
+            <source>Optional access token; leave empty for public topics</source>
+            <translation>Optional access token; leave empty for public topics</translation>
+        </message>
+        <message>
             <source>Choose where notifications are delivered. Notifications always appear in the app; enable any additional providers you want to receive them.</source>
             <translation>Choose where notifications are delivered. Notifications always appear in the app; enable any additional providers you want to receive them.</translation>
         </message>
@@ -2168,6 +2191,18 @@ Critical: sound even in silent mode</translation>
         <message>
             <source>Child session is not ready. Open the Child Session tab and connect.</source>
             <translation>Child session is not ready. Open the Child Session tab and connect.</translation>
+        </message>
+        <message>
+            <source>Resize Game Window To</source>
+            <translation>Resize Game Window To</translation>
+        </message>
+        <message>
+            <source>Only When Unsupported</source>
+            <translation>Only When Unsupported</translation>
+        </message>
+        <message>
+            <source>Size the game window is resized to and kept at after the game starts. The --resize command line argument overrides it</source>
+            <translation>Size the game window is resized to and kept at after the game starts. The --resize command line argument overrides it</translation>
         </message>
     </context>
     <context>
@@ -4252,6 +4287,18 @@ Critical: sound even in silent mode</translation>
         <message>
             <source>game: {title} {width}x{height}</source>
             <translation>game: {title} {width}x{height}</translation>
+        </message>
+        <message>
+            <source>This Windows account has no password, and Windows lets accounts without a password sign in only at the computer itself, not to a child session. Set a password for your Windows account, then start again.</source>
+            <translation>This Windows account has no password, and Windows lets accounts without a password sign in only at the computer itself, not to a child session. Set a password for your Windows account, then start again.</translation>
+        </message>
+        <message>
+            <source>The Remote Desktop service restarted. Reconnecting to the child session...</source>
+            <translation>The Remote Desktop service restarted. Reconnecting to the child session...</translation>
+        </message>
+        <message>
+            <source>The Remote Desktop service did not restart. Start the child session again later.</source>
+            <translation>The Remote Desktop service did not restart. Start the child session again later.</translation>
         </message>
     </context>
     <context>

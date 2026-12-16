@@ -1,5 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!DOCTYPE TS>
+<?xml version='1.0' encoding='utf-8'?>
 <TS version="2.1" language="ja_JP" sourcelanguage="en_US">
     <context>
         <name>@default</name>
@@ -1786,6 +1785,30 @@
             <translation>任意のグループコード。空の場合は自分のみに送信します</translation>
         </message>
         <message>
+            <source>ntfy Notification</source>
+            <translation>ntfy 通知</translation>
+        </message>
+        <message>
+            <source>ntfy Topic URL</source>
+            <translation>ntfy トピック URL</translation>
+        </message>
+        <message>
+            <source>ntfy Access Token</source>
+            <translation>ntfy アクセストークン</translation>
+        </message>
+        <message>
+            <source>Send notifications through ntfy (ntfy.sh or a self-hosted server)</source>
+            <translation>ntfy（ntfy.sh またはセルフホストサーバー）で通知を送信します</translation>
+        </message>
+        <message>
+            <source>Full topic URL, e.g. https://ntfy.sh/your-topic</source>
+            <translation>トピックの完全な URL（例：https://ntfy.sh/your-topic）</translation>
+        </message>
+        <message>
+            <source>Optional access token; leave empty for public topics</source>
+            <translation>任意のアクセストークン。公開トピックの場合は空のままにします</translation>
+        </message>
+        <message>
             <source>Choose where notifications are delivered. Notifications always appear in the app; enable any additional providers you want to receive them.</source>
             <translation>通知の配信先を選択します。通知は常にアプリ内に表示されます。追加で受け取りたいプロバイダーを有効にしてください。</translation>
         </message>
@@ -2162,6 +2185,18 @@ Critical: sound even in silent mode</source>
         <message>
             <source>Child session is not ready. Open the Child Session tab and connect.</source>
             <translation>子セッションの準備ができていません。「子セッション」ページを開いて接続してください。</translation>
+        </message>
+        <message>
+            <source>Resize Game Window To</source>
+            <translation>ゲームウィンドウのサイズ</translation>
+        </message>
+        <message>
+            <source>Only When Unsupported</source>
+            <translation>非対応の解像度のときのみ</translation>
+        </message>
+        <message>
+            <source>Size the game window is resized to and kept at after the game starts. The --resize command line argument overrides it</source>
+            <translation>ゲーム起動後、ゲームウィンドウをこのサイズに変更して維持します。コマンドライン引数 --resize が優先されます</translation>
         </message>
     </context>
     <context>
@@ -4246,6 +4281,18 @@ Critical: sound even in silent mode</source>
         <message>
             <source>game: {title} {width}x{height}</source>
             <translation>ゲーム: {title} {width}x{height}</translation>
+        </message>
+        <message>
+            <source>This Windows account has no password, and Windows lets accounts without a password sign in only at the computer itself, not to a child session. Set a password for your Windows account, then start again.</source>
+            <translation>この Windows アカウントにはパスワードがありません。Windows はパスワードのないアカウントに、このコンピューターでの直接サインインのみを許可し、子セッションへのサインインは許可しません。Windows アカウントにパスワードを設定してから、もう一度開始してください。</translation>
+        </message>
+        <message>
+            <source>The Remote Desktop service restarted. Reconnecting to the child session...</source>
+            <translation>リモート デスクトップ サービスが再起動しました。子セッションに再接続しています...</translation>
+        </message>
+        <message>
+            <source>The Remote Desktop service did not restart. Start the child session again later.</source>
+            <translation>リモート デスクトップ サービスが再起動しませんでした。後でもう一度子セッションを開始してください。</translation>
         </message>
     </context>
     <context>
