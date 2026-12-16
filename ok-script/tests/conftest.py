@@ -56,6 +56,18 @@ WINDOWS_ONLY = (
     "test_start_controller.py::TestStartController::test_auto_hdr_disabled_unknown_and_failed_checks_do_not_alert",
     # QQ desktop automation drives the Windows QQ client through Win32 messages.
     "test_notifications.py::test_manager_uses_context_menu_images_for_qq",
+    # ok-script 3.0.27 native DXGI and BitBlt capture fallbacks patch pywin32
+    # calls (Windows capture methods).
+    "test_native_desktop.py::test_desktop_dxgi_bgr_and_fallback",
+    "test_native_desktop.py::test_bitblt_retries_native_after_backoff",
+    # ok-script 3.0.27 borderless resize hides the Win32 title bar and reads the
+    # screen size with win32api.GetSystemMetrics. On macOS hide_title_bar is a
+    # no-op and the screen size comes from window_macos.
+    "test_hwnd_borderless_resize.py::TestBorderlessResize::test_a_framed_size_later_in_the_list_wins_over_borderless",
+    "test_hwnd_borderless_resize.py::TestBorderlessResize::test_framed_size_after_borderless_restores_the_old_style",
+    "test_hwnd_borderless_resize.py::TestBorderlessResize::test_full_height_size_hides_the_title_bar",
+    "test_hwnd_borderless_resize.py::TestBorderlessResize::test_size_larger_than_the_screen_fails",
+    "test_hwnd_borderless_resize.py::TestBorderlessResize::test_size_that_fits_with_frame_keeps_the_title_bar",
 )
 
 # Emulator capture imports adbutils, which only the optional ``adb`` extra installs.
