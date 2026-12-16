@@ -12,7 +12,7 @@ _pyappify_stop_lock = threading.Lock()
 
 def request_pyappify_shutdown():
     """Terminate the launcher without ever blocking Qt's GUI thread."""
-    if is_pyappify_disabled():
+    if is_pyappify_disabled() or is_portable_install(pyappify):
         return None
     def stop_launcher():
         if not _pyappify_stop_lock.acquire(blocking=False):
@@ -43,7 +43,7 @@ from ok.ui.qt.shell.nav_icons import nav_icon
 from ok.ui.qt.shell.run_bar import RunBar
 from ok.ui.qt.util.Alert import alert_error
 from ok.ui.qt.util.pyappify_startup import display_version, get_startup_version_change, is_pyappify_disabled
-from ok.util.GlobalConfig import basic_options, KILL_LAUNCHER_AFTER_START, NOTIFICATION_OPTION_NAME
+from ok.util.GlobalConfig import basic_options, is_portable_install, KILL_LAUNCHER_AFTER_START, NOTIFICATION_OPTION_NAME
 from ok.util.clazz import init_class_by_name
 from ok.util.process import restart_as_admin
 from ok.util.shortcut import create_app_shortcut
@@ -565,7 +565,7 @@ class MainWindow(KitWindow):
         first_show = event.type() == QEvent.Show and not self.shown
         if first_show:
             self.shown = True
-            if not is_pyappify_disabled():
+            if not is_pyappify_disabled() and not is_portable_install(pyappify):
                 pyappify.hide_pyappify()
                 if update_pyappify := self.config.get("update_pyappify"):
                     pyappify.upgrade(

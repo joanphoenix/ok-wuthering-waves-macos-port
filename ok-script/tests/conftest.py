@@ -7,6 +7,7 @@ while the suite can still run green on macOS.
 
 import importlib.util
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -55,6 +56,18 @@ WINDOWS_ONLY = (
     "test_start_controller.py::TestStartController::test_auto_hdr_disabled_unknown_and_failed_checks_do_not_alert",
     # QQ desktop automation drives the Windows QQ client through Win32 messages.
     "test_notifications.py::test_manager_uses_context_menu_images_for_qq",
+    # ok-script 3.0.27 native DXGI and BitBlt capture fallbacks patch pywin32
+    # calls (Windows capture methods).
+    "test_native_desktop.py::test_desktop_dxgi_bgr_and_fallback",
+    "test_native_desktop.py::test_bitblt_retries_native_after_backoff",
+    # ok-script 3.0.27 borderless resize hides the Win32 title bar and reads the
+    # screen size with win32api.GetSystemMetrics. On macOS hide_title_bar is a
+    # no-op and the screen size comes from window_macos.
+    "test_hwnd_borderless_resize.py::TestBorderlessResize::test_a_framed_size_later_in_the_list_wins_over_borderless",
+    "test_hwnd_borderless_resize.py::TestBorderlessResize::test_framed_size_after_borderless_restores_the_old_style",
+    "test_hwnd_borderless_resize.py::TestBorderlessResize::test_full_height_size_hides_the_title_bar",
+    "test_hwnd_borderless_resize.py::TestBorderlessResize::test_size_larger_than_the_screen_fails",
+    "test_hwnd_borderless_resize.py::TestBorderlessResize::test_size_that_fits_with_frame_keeps_the_title_bar",
 )
 
 # Emulator capture imports adbutils, which only the optional ``adb`` extra installs.
@@ -74,6 +87,20 @@ WINDOWS_ONLY_MODULES = (
     "test_mouse_buttons.py",
     "test_post_message_activation.py",
     "test_windows_graphics_hdr.py",
+    # ok-script 3.0.27: Windows audio session muting (comtypes/pycaw) and Win32
+    # overlay window discovery.
+    "test_hwnd_mute.py",
+    "test_win32_window_overlays.py",
+)
+
+# These modules import tests/browser_edge_helpers.py, which the ok-script sdist
+# does not ship. They drive Microsoft Edge for the cloud-game browser device,
+# which ok-script only offers on Windows.
+NEEDS_EDGE_HELPERS_MODULES = (
+    "test_browser_audio_edge.py",
+    "test_browser_input_edge.py",
+    "test_browser_pointer_lock_edge.py",
+    "test_browser_webrtc_edge.py",
 )
 
 collect_ignore = []
@@ -81,6 +108,8 @@ if sys.platform != "win32":
     collect_ignore.extend(WINDOWS_ONLY_MODULES)
 if importlib.util.find_spec("adbutils") is None:
     collect_ignore.extend(NEEDS_ADBUTILS_MODULES)
+if not (Path(__file__).parent / "browser_edge_helpers.py").exists():
+    collect_ignore.extend(NEEDS_EDGE_HELPERS_MODULES)
 
 
 def pytest_collection_modifyitems(items):

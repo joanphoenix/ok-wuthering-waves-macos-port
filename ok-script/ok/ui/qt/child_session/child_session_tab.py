@@ -29,6 +29,14 @@ logger = Logger.get_logger(__name__)
 
 REFRESH_MS = 2000
 AUDIO_CHECK_MS = 700
+# After the Remote Desktop service crashes: how long to wait for it to come back, how
+# often to check, and when to start it ourselves if Windows has not.
+RECONNECT_TIMEOUT_S = 90
+RECONNECT_POLL_MS = 2000
+START_SERVICE_AFTER_S = 15
+# Explorer can take up to two minutes to run Startup shortcuts.
+AGENT_TIMEOUT_MS = 150_000
+STATE_NOT_STARTED = 'Not started'
 
 
 def _tr(text: str) -> str:
@@ -88,6 +96,7 @@ class AspectView(QWidget):
 class ChildSessionTab(QWidget):
     status_ready = Signal(dict)
     agent_launch_failed = Signal(str)
+    _launch_failure_ready = Signal(int, str)
 
     def __init__(self, config, device_manager, parent=None):
         super().__init__(parent)
@@ -106,14 +115,25 @@ class ChildSessionTab(QWidget):
         self._starting = False
         self._asking_password = False
         self._error_toast = None
+        self._agent_launch_error = None
         self._refreshing = False
         self._agent_ready = False
         self._auto_start_checked = False
         self._disposed = False
         self._status = {}
         self._startup_guard = None
+        self._autostart_pending = False
+        self._agent_responded = False
         self._launch_generation = 0
-        self._launching_agent = False
+        self._launcher_generation = None
+        self.agent_timeout = QTimer(self)
+        self.agent_timeout.setSingleShot(True)
+        self.agent_timeout.timeout.connect(self._on_agent_timeout)
+        self._stopping = False
+        self._termservice_pid = None
+        self._reconnect_deadline = None
+        self._reconnect_started = 0.0
+        self._reconnect_started_service = False
 
         root = QVBoxLayout(self)
         root.setContentsMargins(24, 20, 24, 16)
@@ -122,7 +142,7 @@ class ChildSessionTab(QWidget):
         header = QHBoxLayout()
         header.setSpacing(10)
         header.addWidget(Label(_tr('Child Session'), 'display', self))
-        self.state_pill = Pill(_tr('Not started'), 'neutral', self)
+        self.state_pill = Pill(_tr(STATE_NOT_STARTED), 'neutral', self)
         header.addWidget(self.state_pill)
         header.addStretch(1)
         self.start_button = Button(_tr('Start'), 'play', 'primary', parent=self)
@@ -187,7 +207,7 @@ class ChildSessionTab(QWidget):
 
         theme.install(self)
         self.status_ready.connect(self._apply_status)
-        self.agent_launch_failed.connect(self._on_agent_launch_failed)
+        self._launch_failure_ready.connect(self._on_agent_launch_failed)
         communicate.child_session_connect.connect(self._on_start_requested)
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.refresh)
@@ -197,6 +217,9 @@ class ChildSessionTab(QWidget):
         app = QApplication.instance()
         if app is not None:
             app.aboutToQuit.connect(self._release_audio)
+        self.reconnect_timer = QTimer(self)
+        self.reconnect_timer.setSingleShot(True)
+        self.reconnect_timer.timeout.connect(self._poll_reconnect)
         self.audio_timer = QTimer(self)
         self.audio_timer.timeout.connect(self._update_audio)
         self.audio_timer.start(AUDIO_CHECK_MS)
@@ -282,10 +305,11 @@ class ChildSessionTab(QWidget):
         if self._refreshing:
             return
         self._refreshing = True
-        threading.Thread(target=self._collect_status, daemon=True, name='ChildSessionStatus').start()
+        threading.Thread(target=self._collect_status, args=(self._launch_generation,),
+                         daemon=True, name='ChildSessionStatus').start()
 
-    def _collect_status(self):
-        status = {}
+    def _collect_status(self, generation: int):
+        status = {'generation': generation}
         try:
             status['enabled'] = win_api.is_enabled()
             session = win_api.child_session_id()
@@ -301,6 +325,8 @@ class ChildSessionTab(QWidget):
 
     def _apply_status(self, status):
         self._refreshing = False
+        if not self._agent_launch_is_current(status.get('generation', self._launch_generation)):
+            return
         self._status = status
         info = status.get('agent')
         session = status.get('session')
@@ -315,13 +341,14 @@ class ChildSessionTab(QWidget):
             self.state_pill.setText(_tr('Starting'))
             self.state_pill.set_tone('accent')
         elif self.view.is_connected and info:
+            self._on_agent_response()
             self.state_pill.setText(_tr('Running'))
             self.state_pill.set_tone('success')
-        elif self.view.is_connected:
+        elif self.view.is_connected and self._agent_launch_error is None:
             self.state_pill.setText(_tr('Starting'))
             self.state_pill.set_tone('accent')
         else:
-            self.state_pill.setText(_tr('Not started'))
+            self.state_pill.setText(_tr(STATE_NOT_STARTED))
             self.state_pill.set_tone('neutral')
 
         parts = []
@@ -335,7 +362,7 @@ class ChildSessionTab(QWidget):
                     title=(info.get('title') or '').strip(), width=info.get('width'), height=info.get('height')))
             else:
                 parts.append(_tr('game: not started'))
-        elif session is not None:
+        elif session is not None and self._agent_launch_error is None:
             parts.append(_tr('agent: starting...'))
         if not status.get('enabled', True):
             parts.append(_tr('Child sessions are off in Windows. Enable them in Settings.'))
@@ -392,24 +419,75 @@ class ChildSessionTab(QWidget):
         dialog.body.addWidget(password)
         QTimer.singleShot(0, password.setFocus)
         try:
-            if not dialog.exec() or not password.text():
+            if not dialog.exec():
+                return None
+            if not password.text() and win_api.blank_password_remote_logon_blocked():
+                self._show_blank_password_blocked()
                 return None
             credentials.save(user_name, password.text())
             return user_name, password.text()
         finally:
             dialog.deleteLater()
 
+    def _show_blank_password_blocked(self):
+        self._clear_error_toast()
+        self._error_toast = show_toast(
+            self, _tr('This Windows account has no password, and Windows lets accounts without a password '
+                      'sign in only at the computer itself, not to a child session. Set a password for '
+                      'your Windows account, then start again.'),
+            tone='danger', duration=0)
+
+    def _on_agent_response(self):
+        self.agent_timeout.stop()
+        self._agent_responded = True
+        self._remove_pending_autostart()
+        if self._agent_launch_error is not None:
+            self._clear_error_toast()
+            self._agent_launch_error = None
+
+    def _on_agent_timeout(self):
+        self._release_startup_guard()
+        if self._starting and not self.view.is_connected:
+            self._starting = False
+            self._stopping = True
+            self.view.disconnect_session()
+        if self._agent_launch_error is None:
+            self._on_agent_launch_failed(self._launch_generation, 'timed out waiting for the agent')
+
+    def _prepare_autostart(self):
+        # The shortcut is only needed from sign-in until the agent responds.
+        try:
+            host.install_autostart(self.project)
+            self._autostart_pending = True
+        except Exception as e:
+            logger.warning(f'could not install child-session agent autostart fallback: {e}')
+
+    def _remove_pending_autostart(self):
+        if not self._autostart_pending:
+            return
+        try:
+            if host.remove_autostart(self.project):
+                self._autostart_pending = False
+            else:
+                logger.warning('could not remove child-session autostart shortcut')
+        except Exception as e:
+            logger.warning(f'could not remove child-session autostart shortcut: {e}')
+
     def _release_startup_guard(self):
+        self.agent_timeout.stop()
+        self._remove_pending_autostart()
         guard = self._startup_guard
         self._startup_guard = None
         if guard is not None:
             guard.restore()
 
     def _start_agent_launcher(self):
-        if self._disposed or self._launching_agent:
-            return
-        self._launching_agent = True
         generation = self._launch_generation
+        if self._disposed or self._launcher_generation == generation or self._agent_responded:
+            return
+        # Connected and LoginComplete can arrive on either side of worker completion.
+        self._launcher_generation = generation
+        self.agent_timeout.start(AGENT_TIMEOUT_MS)
         elevate = bool(self.settings.get('elevate', True))
         threading.Thread(
             target=self._launch_agent_worker,
@@ -418,38 +496,53 @@ class ChildSessionTab(QWidget):
             name='ChildSessionAgentLaunch',
         ).start()
 
+    def _agent_launch_is_current(self, generation: int) -> bool:
+        return not self._disposed and generation == self._launch_generation
+
+    def _wait_for_child_session_id(self, generation: int):
+        deadline = time.monotonic() + 20.0
+        while time.monotonic() < deadline:
+            if not self._agent_launch_is_current(generation):
+                return None
+            session_id = win_api.child_session_id()
+            if session_id is not None:
+                return session_id
+            time.sleep(0.4)
+        return None
+
+    def _report_agent_launch_failure(self, generation: int, message: str):
+        if self._agent_launch_is_current(generation):
+            self._launch_failure_ready.emit(generation, message)
+
     def _launch_agent_worker(self, generation: int, elevate: bool):
         try:
-            session_id = None
-            deadline = time.monotonic() + 20.0
-            while time.monotonic() < deadline:
-                if self._disposed or generation != self._launch_generation:
-                    return
-                session_id = win_api.child_session_id()
-                if session_id is not None:
-                    break
-                time.sleep(0.4)
+            session_id = self._wait_for_child_session_id(generation)
             if session_id is None:
-                logger.warning('timed out waiting for child session id before launching agent')
+                if self._agent_launch_is_current(generation):
+                    logger.warning('timed out waiting for child session id before launching agent')
+                    self._report_agent_launch_failure(generation, 'timed out waiting for the child session')
                 return
             if self.device_manager.child_session_client().try_call('ping') is not None:
                 logger.info(f'child session {session_id} agent already running')
+                return
+            if not self._agent_launch_is_current(generation) or self._agent_responded:
                 return
             ok, msg = launcher.launch_agent_in_session(session_id, self.project, elevate=elevate)
             if ok:
                 logger.info(f'child session agent launch: {msg}')
             else:
                 logger.warning(f'child session agent launch failed: {msg}')
-                if not self._disposed and generation == self._launch_generation:
-                    self.agent_launch_failed.emit(msg)
+                self._report_agent_launch_failure(generation, msg)
         except Exception as e:
             logger.error('child session agent launch worker failed', e)
-        finally:
-            self._launching_agent = False
+            self._report_agent_launch_failure(generation, str(e))
 
-    def _on_agent_launch_failed(self, message: str):
-        if self._disposed:
+    def _on_agent_launch_failed(self, generation: int, message: str):
+        if not self._agent_launch_is_current(generation) or self._agent_responded or self._agent_launch_error is not None:
             return
+        self._agent_launch_error = message
+        self.agent_launch_failed.emit(message)
+        self.refresh()
         self._clear_error_toast()
         self._error_toast = show_toast(
             self,
@@ -460,7 +553,7 @@ class ChildSessionTab(QWidget):
 
     def start_session(self, ask_password: bool = False):
         """Sign in the child session (or reuse one), launch the agent directly, and show it."""
-        if self.view.is_connected or self._starting or self._asking_password:
+        if self._disposed or self.view.is_connected or self._starting or self._asking_password:
             return
         window = self.window()
         if window is None or window is self:
@@ -473,18 +566,26 @@ class ChildSessionTab(QWidget):
             self.settings_group.setVisible(True)
             return
         self._clear_error_toast()
+        self._agent_launch_error = None
+        self._agent_responded = False
         host.sync_agent_config(self.windows_config)
-        # Clean up any legacy Startup-folder shortcut; the agent is now launched directly into the session.
-        host.remove_autostart(self.project)
+        self._cancel_reconnect()
         saved = credentials.load_for_connect()
+        if saved is not None and not saved[1] and win_api.blank_password_remote_logon_blocked():
+            # A blank password saved while Windows allowed it no longer works: drop it.
+            credentials.forget()
+            self._show_blank_password_blocked()
+            self.refresh()
+            return
         if saved is None and ask_password:
             self._asking_password = True
             try:
                 saved = self._ask_password()
             finally:
                 self._asking_password = False
-            if saved is None:
+            if saved is None or self._disposed:
                 return
+        self._stopping = False
         self._used_saved_password = saved is not None
         self._tried_passwordless = saved is None
         self._logged_in = False
@@ -496,9 +597,13 @@ class ChildSessionTab(QWidget):
         logger.info(f'child session start requested (saved_credentials={saved is not None})')
         try:
             user_name, password = saved if saved is not None else (None, None)
+            self._prepare_autostart()
+            self.agent_timeout.start(AGENT_TIMEOUT_MS)
             self.view.connect_session(*self.resolution, user_name, password)
         except Exception as e:
             self._starting = False
+            self._launch_generation += 1
+            self._stopping = True
             self._release_startup_guard()
             logger.error('child session start failed', e)
             show_toast(self, _tr('Could not start the session view: {error}').format(error=e), tone='danger')
@@ -513,13 +618,15 @@ class ChildSessionTab(QWidget):
                 ok_text=_tr('Stop'), danger=True):
             return
         self._starting = False
+        self._stopping = True
+        self._cancel_reconnect()
         self._launch_generation += 1
         self._release_startup_guard()
         self.view.disconnect_session()
-        session = win_api.child_session_id()
-        if session is not None and not win_api.logoff(session, wait=False):
+        if not host.sign_out_child_session(self.device_manager.child_session_client()) \
+                and win_api.child_session_id() is not None:
             show_toast(self, _tr('Windows refused to sign out the child session.'), tone='danger')
-        logger.info(f'child session {session} stopped')
+        logger.info('child session stopped')
         self._release_audio()
         self.refresh()
 
@@ -537,12 +644,19 @@ class ChildSessionTab(QWidget):
     # --- viewer events --------------------------------------------------------
 
     def _on_connected(self):
-        self._starting = False
+        if self._disposed or self._stopping:
+            self.view.disconnect_session()
+            return
         self._start_agent_launcher()
         self.refresh()
 
     def _on_login_complete(self):
+        if self._disposed or self._stopping or not self.view.is_connected:
+            return
+        self._starting = False
         self._logged_in = True
+        # Remembered to tell a Remote Desktop service crash from other disconnects.
+        self._termservice_pid = win_api.termservice_pid()
         self._start_agent_launcher()
         self.refresh()
 
@@ -550,7 +664,10 @@ class ChildSessionTab(QWidget):
         logger.warning(f'child session logon error {code}')
 
     def _on_disconnected(self, reason):
+        was_logged_in = self._logged_in and not self._stopping
         self._launch_generation += 1
+        self._agent_responded = False
+        self._agent_launch_error = None
         self._release_startup_guard()
         if self._starting and not self._logged_in:
             if self._used_saved_password:
@@ -572,10 +689,58 @@ class ChildSessionTab(QWidget):
         self._logged_in = False
         self._tried_passwordless = False
         self._release_audio()
+        pid_at_connect, self._termservice_pid = self._termservice_pid, None
+        if was_logged_in and not self._disposed and win_api.is_termservice_restart(
+                pid_at_connect, win_api.termservice_pid()):
+            self._begin_reconnect()
         self.refresh()
+
+    # --- Remote Desktop service crash -----------------------------------------
+
+    def _begin_reconnect(self):
+        """The Remote Desktop service crashed and dropped the view, but the child session,
+        the agent and the game keep running: wait for the service and connect the view again."""
+        logger.warning('the Remote Desktop service stopped; reconnecting to the child session once it is back')
+        self._clear_error_toast()
+        self._error_toast = show_toast(
+            self, _tr('The Remote Desktop service restarted. Reconnecting to the child session...'),
+            tone='warning', duration=0)
+        self._reconnect_started = time.monotonic()
+        self._reconnect_deadline = self._reconnect_started + RECONNECT_TIMEOUT_S
+        self._reconnect_started_service = False
+        self.reconnect_timer.start(RECONNECT_POLL_MS)
+
+    def _cancel_reconnect(self):
+        self._reconnect_deadline = None
+        self.reconnect_timer.stop()
+
+    def _poll_reconnect(self):
+        if self._disposed or self._reconnect_deadline is None:
+            return
+        now = time.monotonic()
+        pid = win_api.termservice_pid()
+        if pid:
+            logger.info(f'the Remote Desktop service is back (pid {pid}); reconnecting')
+            self._cancel_reconnect()
+            self._clear_error_toast()
+            self.start_session()
+            return
+        if now >= self._reconnect_deadline:
+            self._cancel_reconnect()
+            logger.error('the Remote Desktop service did not come back; giving up reconnecting')
+            self._clear_error_toast()
+            self._error_toast = show_toast(
+                self, _tr('The Remote Desktop service did not restart. Start the child session again later.'),
+                tone='danger', duration=0)
+            return
+        if pid == 0 and not self._reconnect_started_service and now - self._reconnect_started >= START_SERVICE_AFTER_S:
+            self._reconnect_started_service = True
+            logger.info(f'starting the Remote Desktop service: {win_api.start_termservice()}')
+        self.reconnect_timer.start(RECONNECT_POLL_MS)
 
     def dispose(self):
         self._disposed = True
+        self._cancel_reconnect()
         self._launch_generation += 1
         self._release_startup_guard()
         self.timer.stop()

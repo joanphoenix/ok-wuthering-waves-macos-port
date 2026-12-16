@@ -1,5 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!DOCTYPE TS>
+<?xml version='1.0' encoding='utf-8'?>
 <TS version="2.1" language="ko_KR" sourcelanguage="en_US">
     <context>
         <name>@default</name>
@@ -1791,6 +1790,30 @@
             <translation>선택적 그룹 코드이며 비워 두면 본인에게만 전송합니다</translation>
         </message>
         <message>
+            <source>ntfy Notification</source>
+            <translation>ntfy 알림</translation>
+        </message>
+        <message>
+            <source>ntfy Topic URL</source>
+            <translation>ntfy 토픽 URL</translation>
+        </message>
+        <message>
+            <source>ntfy Access Token</source>
+            <translation>ntfy 액세스 토큰</translation>
+        </message>
+        <message>
+            <source>Send notifications through ntfy (ntfy.sh or a self-hosted server)</source>
+            <translation>ntfy(ntfy.sh 또는 자체 호스팅 서버)로 알림을 전송합니다</translation>
+        </message>
+        <message>
+            <source>Full topic URL, e.g. https://ntfy.sh/your-topic</source>
+            <translation>전체 토픽 URL (예: https://ntfy.sh/your-topic)</translation>
+        </message>
+        <message>
+            <source>Optional access token; leave empty for public topics</source>
+            <translation>선택적 액세스 토큰이며 공개 토픽은 비워 둡니다</translation>
+        </message>
+        <message>
             <source>Choose where notifications are delivered. Notifications always appear in the app; enable any additional providers you want to receive them.</source>
             <translation>알림을 받을 위치를 선택하세요. 알림은 항상 앱에 표시되며, 추가로 받을 공급자를 활성화할 수 있습니다.</translation>
         </message>
@@ -2167,6 +2190,18 @@ Critical: sound even in silent mode</source>
         <message>
             <source>Child session is not ready. Open the Child Session tab and connect.</source>
             <translation>자식 세션이 준비되지 않았습니다. "자식 세션" 페이지를 열고 연결하세요.</translation>
+        </message>
+        <message>
+            <source>Resize Game Window To</source>
+            <translation>게임 창 크기 조정</translation>
+        </message>
+        <message>
+            <source>Only When Unsupported</source>
+            <translation>지원되지 않는 해상도일 때만</translation>
+        </message>
+        <message>
+            <source>Size the game window is resized to and kept at after the game starts. The --resize command line argument overrides it</source>
+            <translation>게임 시작 후 게임 창을 이 크기로 조정하고 유지합니다. 명령줄 인수 --resize가 우선합니다</translation>
         </message>
     </context>
     <context>
@@ -4251,6 +4286,18 @@ Critical: sound even in silent mode</source>
         <message>
             <source>game: {title} {width}x{height}</source>
             <translation>게임: {title} {width}x{height}</translation>
+        </message>
+        <message>
+            <source>This Windows account has no password, and Windows lets accounts without a password sign in only at the computer itself, not to a child session. Set a password for your Windows account, then start again.</source>
+            <translation>이 Windows 계정에는 암호가 없으며, Windows는 암호가 없는 계정이 이 컴퓨터에서 직접 로그인하는 것만 허용하고 자식 세션 로그인은 허용하지 않습니다. Windows 계정에 암호를 설정한 다음 다시 시작하세요.</translation>
+        </message>
+        <message>
+            <source>The Remote Desktop service restarted. Reconnecting to the child session...</source>
+            <translation>원격 데스크톱 서비스가 다시 시작되었습니다. 자식 세션에 다시 연결하는 중...</translation>
+        </message>
+        <message>
+            <source>The Remote Desktop service did not restart. Start the child session again later.</source>
+            <translation>원격 데스크톱 서비스가 다시 시작되지 않았습니다. 나중에 자식 세션을 다시 시작하세요.</translation>
         </message>
     </context>
     <context>
