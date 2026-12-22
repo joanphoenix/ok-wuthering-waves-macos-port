@@ -42,7 +42,7 @@ else:
         VERSION_NUM = obtainer.version_add_one(latest_version, add_patch=True)
         print(f'latest_version is {latest_version} new version is {VERSION_NUM}')
     except Exception:
-        VERSION_NUM = "3.0.29+macos.1"
+        VERSION_NUM = "3.0.33+macos.1"
 
 extensions = []
 if os.environ.get("OK_SCRIPT_BUILD_NATIVE") == "1":

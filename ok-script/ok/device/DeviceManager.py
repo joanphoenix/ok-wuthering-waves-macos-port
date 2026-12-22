@@ -373,6 +373,7 @@ class DeviceManager:
             pc_device['resolution'] = f'{window.width}x{window.height}'
 
     def update_browser_device(self):
+<<<<<<< ours
         # Cloud-game capture drives Chrome/Edge through Win32 windows and WGC;
         # the macOS Quartz capture cannot back it, so only offer it on Windows.
         if self.browser_config and IS_WINDOWS and windows_graphics_available():
@@ -391,6 +392,28 @@ class DeviceManager:
                 "connected": connected,
                 "resolution": f"{width}x{height}"
             }
+=======
+        # Both modes locate a Win32 window. Only WebRTC can capture without WGC.
+        if (not IS_WINDOWS or not self.browser_config or
+                (self.browser_config.get('capture', 'wgc') != 'webrtc' and not windows_graphics_available())):
+            self.device_dict.pop('browser', None)
+            return
+        width, height = self.browser_config.get('resolution', (1280, 720))
+        nick = self.browser_config.get('nick', 'Browser')
+        connected = False
+        if isinstance(self.capture_method, BrowserCaptureMethod):
+            connected = self.capture_method.connected()
+        self.device_dict['browser'] = {
+            "address": self.browser_config.get('url'),
+            "imei": 'browser',
+            "device": "browser",
+            "nick": nick,
+            "width": width,
+            "height": height,
+            "connected": connected,
+            "resolution": f"{width}x{height}"
+        }
+>>>>>>> theirs
 
     def child_session_client(self):
         """The agent client for the child-session capture and interaction (created on first use)."""
@@ -551,10 +574,12 @@ class DeviceManager:
             if not self.device_dict:
                 logger.warning('no devices')
                 return
-            # Window refresh can reinsert the PC placeholder after the browser.
-            # Keep it as the fallback for a lost HWND unless a device is connected.
-            if isinstance(imei, str) and imei.startswith('pc_'):
-                preferred = self.device_dict.get('pc')
+            # Refresh can move Windows behind the browser as its ID changes
+            # between "pc" and "pc_<hwnd>". Connected devices still take priority.
+            if not imei:
+                preferred = self.get_devices()[0]
+            elif isinstance(imei, str) and (imei == 'pc' or imei.startswith('pc_')):
+                preferred = next((d for d in self.device_dict.values() if d.get('device') == 'windows'), None)
             for device in self.device_dict.values():
                 if device.get('connected') or preferred is None:
                     preferred = device
