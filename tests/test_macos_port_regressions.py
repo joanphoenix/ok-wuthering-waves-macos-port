@@ -201,7 +201,7 @@ def test_cloud_game_browser_device_is_not_offered_off_windows():
     manager.browser_config = {'url': 'https://example.invalid/', 'resolution': (1920, 1080), 'nick': 'Cloud'}
     manager.device_dict = {}
     manager.capture_method = None
-    with patch.object(device_manager_module.sys, 'platform', 'darwin'), \
+    with patch.object(device_manager_module, 'IS_WINDOWS', False), \
             patch.object(device_manager_module, 'windows_graphics_available', return_value=True):
         manager.update_browser_device()
     assert 'browser' not in manager.device_dict
