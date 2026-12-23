@@ -78,7 +78,7 @@ These modules import `win32api`, `win32gui`, `ctypes.windll`, `winreg` or simila
 - `ok/notification/system.py`: shows system notifications through macOS instead of the Windows tray API.
 - `ok/notification/__init__.py`, `ok/notification/manager.py`: use that notifier on macOS too.
 - `ok/task/TaskExecutor.py`: accepts 16:10 and similar MacBook aspect ratios for 16:9 games, and tolerates capture methods without `busy_wait`.
-- `ok/device/DeviceManager.py`: hides the Windows 11 cloud-game device, and keeps the `windows` capture config on macOS.
+- `ok/device/DeviceManager.py`: keeps the `windows` capture config on macOS.
 - `ok/device/capture_methods/__init__.py`, `ok/device/interaction_methods/__init__.py`: import the guarded Windows capture and input modules on macOS too, because they carry the macOS classes.
 - `ok/ui/qt/about/UpdateCard.py`: an unsupported update check is logged as info, not as an error.
 
