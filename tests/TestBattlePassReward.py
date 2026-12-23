@@ -27,3 +27,7 @@ class TestBattlePassReward(TaskTestCase):
                 self.task, 'wait_until', side_effect=lambda condition, **kwargs: condition()):
             self.assertTrue(self.task._wait_for_battle_pass_rewards())
             click.assert_not_called()
+
+    def test_page_opens_on_a_16x10_mac_screen(self):
+        self.set_image(str(Path(__file__).parent / 'images' / 'battle_pass_mac_16x10.jpg'))
+        self.assertTrue(self.task.battle_pass_open())

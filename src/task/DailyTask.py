@@ -333,7 +333,8 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
                 return False
             # The level badge sits to the left of the XP fraction.
             return len(self.ocr(0.12, 0.17, 0.20, 0.26, match=re.compile(r'^(?:Lv\.?\s*)?\d{1,3}$', re.I))) == 1
-        return bool(self.ocr(0.2, 0.13, 0.32, 0.22, match=re.compile(r'\d+')))
+        # The XP fraction sits lower on 16:10 Mac screens than on 16:9.
+        return bool(self.ocr(0.2, 0.13, 0.32, 0.25, match=re.compile(r'\d+')))
 
     def _terminal_battle_pass(self):
         if not self.find_one(Labels.esc_setting):
