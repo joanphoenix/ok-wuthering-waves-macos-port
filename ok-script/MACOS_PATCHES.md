@@ -105,6 +105,8 @@ These modules import `win32api`, `win32gui`, `ctypes.windll`, `winreg` or simila
 
 ### Tests changed for macOS
 
+- `tests/test_cli.py`: uses the Windows no-console creation flag only on Windows; the worker-thread exit regression runs on macOS too.
+
 - `tests/test_executor_jobs.py`: fixes a timing race that failed on macOS CI.
 - `tests/test_task_executor_next_frame.py`: releases the capture lock once `next_frame` is waiting, instead of after a fixed 50 ms that the macOS CI runner sometimes missed.
 - `tests/test_kit.py`: avoids a PySide6 crash on macOS when a temporary widget is collected.
