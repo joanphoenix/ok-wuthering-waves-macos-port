@@ -19,6 +19,8 @@ import pytest
 WINDOWS_ONLY = (
     "test_capture_update.py::TestCaptureUpdate::test_failed_wgc_start_is_cached_closed_and_falls_back",
     "test_capture_update.py::TestCaptureUpdate::test_busy_wgc_stays_selected_without_fallback_or_failure_cache",
+    "test_capture_update.py::TestCaptureUpdate::test_wgc_hdr_fallback_requires_windows_hdr_and_auto_hdr",
+    "test_capture_update.py::TestCaptureUpdate::test_preferred_wgc_hdr_is_used_without_hdr_checks",
     "test_device_manager.py::TestEmulatorWindowExe::test_resolves_mumu_12_instance_window",
     "test_device_manager.py::TestEmulatorWindowExe::test_resolves_mumu_15_instance_window",
     "test_process.py::TestProcessExecute::test_execute_can_use_os_startfile_when_configured",

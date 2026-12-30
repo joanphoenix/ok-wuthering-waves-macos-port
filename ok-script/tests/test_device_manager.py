@@ -1,10 +1,49 @@
+import subprocess
 import tempfile
 import threading
 import unittest
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from ok.device.DeviceManager import DeviceManager, resolve_emulator_window_exe
 from ok.util.config import Config
+
+
+class TestCloseCapturedWindow(unittest.TestCase):
+    def test_only_requests_close_on_verified_local_capture(self):
+        path = r'C:\Game\client.exe'
+        for scenario in ('current', 'lost', 'changed', 'other capture', 'remote', 'switched', 'recaptured'):
+            with self.subTest(scenario=scenario):
+                window = SimpleNamespace(hwnd=23, exe_full_path=path)
+                manager = Mock()
+                manager.hwnd_window = window
+                manager.capture_method.hwnd_window = window
+                if scenario == 'lost':
+                    window.hwnd = 0
+                elif scenario == 'other capture':
+                    manager.capture_method.hwnd_window = SimpleNamespace(hwnd=42, exe_full_path=path)
+                elif scenario == 'remote':
+                    manager.hwnd_window = manager.capture_method.hwnd_window = Mock(hwnd=23, exe_full_path=path)
+
+                def lookup(hwnd):
+                    if scenario == 'switched':
+                        window.hwnd = 42
+                    if scenario == 'recaptured':
+                        manager.capture_method.hwnd_window = SimpleNamespace(hwnd=42, exe_full_path=path)
+                    return '', 'other.exe' if scenario == 'changed' else path, ''
+
+                gui = Mock()
+                with patch('ok.device.DeviceManager.IS_WINDOWS', True), \
+                        patch('ok.device.DeviceManager.HwndWindow', SimpleNamespace), \
+                        patch('ok.util.window.get_exe_by_hwnd', side_effect=lookup), \
+                        patch('ok.device.DeviceManager.kill_exe') as kill, \
+                        patch.dict('sys.modules', win32gui=gui, win32con=SimpleNamespace(WM_CLOSE=16)):
+                    DeviceManager.request_close_captured_window(manager)
+                kill.assert_not_called()
+                if scenario == 'current':
+                    gui.PostMessage.assert_called_once_with(23, 16, 0, 0)
+                else:
+                    gui.PostMessage.assert_not_called()
 
 
 class TestEmulatorWindowExe(unittest.TestCase):
@@ -133,6 +172,22 @@ class TestPreferredDevice(unittest.TestCase):
 
         self.assertEqual('pc', manager.config['preferred'])
         self.start_browser.assert_not_called()
+
+    def test_adb_timeout_does_not_hide_pc_or_browser(self):
+        manager = self.make_manager()
+        manager.adb_capture_config = {}
+        manager._adb = Mock()
+        manager._adb.iter_device.side_effect = subprocess.TimeoutExpired('adb start-server', 20)
+        self.show_window(101)
+
+        with patch.object(manager, 'refresh_emulators'), patch('ok.device.DeviceManager.logger.error') as error:
+            manager.do_refresh(current=True)
+
+        manager._adb.iter_device.assert_called_once_with()
+        error.assert_called_once()
+        self.assertIn('browser', manager.device_dict)
+        self.assertTrue(manager.device_dict['pc_101']['connected'])
+        self.assertEqual('pc_101', manager.get_preferred_device()['imei'])
 
     def test_pc_relaunch_keeps_new_window_while_capture_is_disconnected(self):
         from ok.device.capture_methods.child_session import ChildSessionCaptureMethod
