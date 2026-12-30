@@ -4,8 +4,8 @@ A macOS (Apple Silicon) port of [ok-wuthering-waves](https://github.com/ok-oldki
 
 | Version | |
 | --- | --- |
-| Upstream release | [v4.0.2](https://github.com/ok-oldking/ok-wuthering-waves/releases/tag/v4.0.2) |
-| Vendored engine | **ok-script 3.0.35**, plus the macOS changes in [ok-script/MACOS_PATCHES.md](ok-script/MACOS_PATCHES.md) |
+| Upstream release | [v4.0.3](https://github.com/ok-oldking/ok-wuthering-waves/releases/tag/v4.0.3) |
+| Vendored engine | **ok-script 3.0.37**, plus the macOS changes in [ok-script/MACOS_PATCHES.md](ok-script/MACOS_PATCHES.md) |
 | Recorded in | [`.github/upstream.json`](.github/upstream.json), which the sync tooling keeps up to date |
 
 > [!WARNING]
@@ -47,9 +47,10 @@ These are the tasks registered in [config.py](config.py):
 
 - **Always-on helpers:** Auto Combat, auto pickup, dialogue skipping, auto login, fast travel, and a mouse-reset helper.
 - **Daily activities and farming:** daily tasks, Echo farming, Nightmare Nests, Tacet Fields, Forgery Challenges, Simulation Challenges, and the weekly Garden.
+- **Main story:** Auto Main Quest works through the tracked main quest. When it gets stuck, it notifies you, waits while you play, and then continues. On macOS it can't tell whether you are still pressing keys, so it may take control back sooner than on Windows.
 - **Echo management:** merge, enhance, and change Echoes.
 - **Multi-account:** multi-account configuration and daily tasks ([guide](docs/multi-account-config.md)).
-- **Simplified Chinese tasks:** Cultivation Resource Farm, Rahai Blocks, and the 3.8 GalGame event appear only when the app language is Simplified Chinese. Cultivation Resource Farm and Rahai Blocks also need an exact 16:9 game window.
+- **Language limits:** Cultivation Resource Farm needs the Simplified Chinese game client and an exact 16:9 game window. So do the boss portrait picker, the named nest and Tacet Field pickers, and manual Standard Fusion. Change Echo appears only when the app language is Simplified Chinese, and Enhance Echo only when it is Simplified or Traditional Chinese.
 - **Combat logic per character:** rotations for the resonators in [src/char](src/char).
 
 A task being in the list does not mean every task and character rotation has been tested on every macOS version.
@@ -168,7 +169,7 @@ If the tool is already open, a second launch waits about 5 seconds, then gives u
 | Black or missing capture | Check Screen Recording for the app you launched from, quit and reopen it, and keep the game visible. You can also try `OK_MAC_CAPTURE=quartz ./run_macos.sh`. |
 | Game is found but doesn't react to input | Check Accessibility, click into the game, and check the Game Hotkey settings. |
 | The game isn't brought to the front, or its window isn't resized | Check **Privacy & Security → Automation** and allow your launching app to control System Events. |
-| Resolution or aspect-ratio error | Use a window of at least 1280 × 720 in 16:9 or a MacBook ratio. Cultivation Resource Farm and Rahai Blocks need exact 16:9. |
+| Resolution or aspect-ratio error | Use a window of at least 1280 × 720 in 16:9 or a MacBook ratio. Cultivation Resource Farm needs exact 16:9. |
 | A task stopped after you moved or minimized the game | Bring the game back on screen and in front, then start the task again. |
 | A second launch seems to do nothing | Another copy is running. Close it, then launch again. |
 | No notifications | Check **System Settings → Notifications** and your Focus settings. |
