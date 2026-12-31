@@ -7,9 +7,8 @@ from typing import List
 import numpy as np
 
 from ok import BaseTask, Logger, find_boxes_by_name, og, find_color_rectangles, mask_white, Box
-from ok import CannotFindException
+from ok import CannotFindException, WaitFailedException
 from ok.core.events import communicate
-from ok.task.exceptions import WaitFailedException
 import cv2
 
 from src import cloud_compat
