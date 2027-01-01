@@ -1,4 +1,5 @@
 import os.path
+import sys
 
 import cv2
 
@@ -27,7 +28,8 @@ class Globals:
     def yolo_model(self):
         if self._yolo_model is None:
             weights = get_path_relative_to_exe(os.path.join("assets", "echo_model", "echo.onnx"))
-            if not og.config.get("ocr").get("params").get("use_openvino"):
+            # macOS uses OpenVINO for OCR only; echo detection stays on ONNX Runtime (CoreML).
+            if sys.platform == 'darwin' or not og.config.get("ocr").get("params").get("use_openvino"):
                 try:
                     from src.OnnxYolo8Detect import OnnxYolo8Detect
                 except ImportError as e:
