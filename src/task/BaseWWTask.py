@@ -21,7 +21,7 @@ number_re = re.compile(r'(\d+)')
 stamina_re = re.compile(r'(\d+)/(\d+)')
 LOGIN_TEXTS = ["登录", re.compile('Log|点击连接|Click to Connect', re.IGNORECASE), '登入']
 # OCR auto_simplify can turn 連線 and 連接 into 联线 and 联接.
-CONNECT_TEXT = re.compile(r'點擊連線|點擊連接|点击连接|点击联[线接]|Click\s+to\s+Connect', re.IGNORECASE)
+CONNECT_TEXT = re.compile(r'點擊連線|點擊連接|点击连接|点击联[线接]|Click\s+to\s+Connect|Tap\s*to\s*land', re.IGNORECASE)
 LOGIN_CLICK_SETTLE_TIME = 4  # seconds; keep below AutoLoginTask trigger_interval (5) so triggers don't overlap
 LOGIN_TIMEOUT = 600
 UPDATE_PROGRESS = re.compile(
@@ -939,8 +939,8 @@ class BaseWWTask(BaseTask):
                     self.log_info(self.tr('Click Start Game! {start}').format(start=start))
                     return False
             if switch_login := self.find_one(Labels.switch_account, vertical_variance=0.1, threshold=0.7):
-                if boxes := self.find_boxes(texts, boundary=self.box_of_screen(0.37, 0.63, 0.63, 0.99, hcenter=True,
-                                                                               vcenter=True)):
+                # No vcenter: the prompt stays at the bottom edge on 16:10 screens.
+                if boxes := self.find_boxes(texts, boundary=self.box_of_screen(0.37, 0.63, 0.63, 1.0, hcenter=True)):
                     self.login_screen_visible = bool(self.find_boxes(boxes, match=CONNECT_TEXT))
                     # The side template may also match a HUD icon. Never click unrelated lower text.
                     if not self.login_screen_visible:
