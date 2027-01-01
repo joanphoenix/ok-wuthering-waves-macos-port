@@ -1,6 +1,11 @@
+import os
+import tempfile
 import time
 import unittest
 from unittest.mock import MagicMock, patch
+
+import cv2
+import numpy as np
 from config import config
 from ok.test.TaskTestCase import TaskTestCase
 from src.char.BaseChar import BaseChar
@@ -43,6 +48,16 @@ class TestCombatCheck(TaskTestCase):
         self.set_image('tests/images/in_combat3.png')
         in_combat = self.task.in_combat()
         self.assertFalse(in_combat)
+
+    def test_boss_health_bar_at_the_top_of_a_16_10_screen(self):
+        frame = np.zeros((1898, 3024, 3), np.uint8)
+        frame[89:104, 1100:1900] = (30, 100, 250)  # BGR, where a MacBook draws the boss bar
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, 'boss_16_10.png')
+            cv2.imwrite(path, frame)
+            self.set_image(path)
+            self.task.do_reset_to_false()
+            self.assertTrue(self.task.has_health_bar())
 
     def test_target_box_short(self):
         self.set_image('ok_templates/25.png')
