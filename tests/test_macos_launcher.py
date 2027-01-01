@@ -9,7 +9,7 @@ def test_failed_install_retries_and_dependency_changes_invalidate_stamp(tmp_path
     root = Path(__file__).resolve().parents[1]
     script = tmp_path / 'run_macos.sh'
     script.write_text((root / 'run_macos.sh').read_text())
-    (tmp_path / 'requirements-macos.txt').write_text((root / 'requirements-macos.txt').read_text())
+    (tmp_path / 'requirements-macos-port.txt').write_text((root / 'requirements-macos-port.txt').read_text())
     (tmp_path / 'macos_launch.py').write_text((root / 'macos_launch.py').read_text())
     (tmp_path / 'ok-script').mkdir()
     (tmp_path / 'ok-script/setup.py').touch()
@@ -65,8 +65,8 @@ exit 0
     assert launch('--debug').returncode == 0
     assert launch().returncode == 0
     assert len(log.read_text().splitlines()) == 3
-    # The in-app updater installs requirements-macos.txt, so it is part of the stamp.
-    (tmp_path / 'requirements-macos.txt').write_text('changed requirements')
+    # The in-app updater installs requirements-macos-port.txt, so it is part of the stamp.
+    (tmp_path / 'requirements-macos-port.txt').write_text('changed requirements')
     assert launch().returncode == 0
     assert len(log.read_text().splitlines()) == 4
 
@@ -94,9 +94,9 @@ def test_in_app_updater_installs_the_macos_requirements():
     for name in (None, 'macOS'):
         profile = standalone.select_profile(profiles, name)
         assert profile['name'] == 'macOS'
-        assert profile['requirements'] == 'requirements-macos.txt'
+        assert profile['requirements'] == 'requirements-macos-port.txt'
         assert '--no-deps' not in profile['pip_args']
-    requirements = [line for line in (root / 'requirements-macos.txt').read_text().splitlines()
+    requirements = [line for line in (root / 'requirements-macos-port.txt').read_text().splitlines()
                     if line and not line.startswith('#')]
     assert not any('pywin32' in line for line in requirements)
     assert '-e ./ok-script[default,ocr,qt]' in requirements

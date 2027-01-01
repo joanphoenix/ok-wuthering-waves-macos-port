@@ -26,13 +26,13 @@ shift
 # retry on the next launch; dependency and launcher changes invalidate it.
 EXTRAS="default,ocr,qt"
 INSTALL_STAMP="$SCRIPT_DIR/.venv/.macos-dependencies"
-INSTALL_KEY="$EXTRAS:$(shasum -a 256 run_macos.sh requirements-macos.txt \
+INSTALL_KEY="$EXTRAS:$(shasum -a 256 run_macos.sh requirements-macos-port.txt \
     ok-script/setup.py ok-script/pyproject.toml pyproject.toml | shasum -a 256)"
 export OK_SCRIPT_BUILD_VERSION=3.0.39+macos.1
 if [[ ! -f "$INSTALL_STAMP" ]] || [[ "$(cat "$INSTALL_STAMP")" != "$INSTALL_KEY" ]]; then
     "$PYTHON_BIN" -m pip install --upgrade pip
     # The in-app updater installs the same file (see pyappify.yml).
-    "$PYTHON_BIN" -m pip install -r "$SCRIPT_DIR/requirements-macos.txt"
+    "$PYTHON_BIN" -m pip install -r "$SCRIPT_DIR/requirements-macos-port.txt"
     if [[ "$EXTRAS" != "default,ocr,qt" ]]; then
         "$PYTHON_BIN" -m pip install -e "$SCRIPT_DIR/ok-script[$EXTRAS]"
     fi

@@ -12,7 +12,7 @@ profiles:
     git_url: "https://github.com/joanphoenix/ok-wuthering-waves-macos-port.git"
     main_script: "main.py"
     requires_python: "3.12"
-    requirements: "requirements-macos.txt"
+    requirements: "requirements-macos-port.txt"
     # Not empty, so it doesn't inherit another profile's --no-deps.
     pip_args: "--upgrade-strategy only-if-needed"
 
