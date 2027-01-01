@@ -7,6 +7,7 @@ from src.char.Lucilla import Lucilla
 from src.char.Mornye import Mornye
 from src.char.Qingxiao import Qingxiao
 from src.char.Suisui import Suisui
+from src.char.YangYangSp import YangYangSp
 
 
 class TestCharRotation(unittest.TestCase):
@@ -94,6 +95,12 @@ class TestCharRotation(unittest.TestCase):
         current.has_buff.return_value = False  # its Outro buff starts with this switch
         with patch('src.char.BaseChar.BaseChar.get_switch_priority', return_value=SwitchPriority.NORMAL):
             self.assertEqual(SwitchPriority.NORMAL, qingxiao.get_switch_priority(current, has_intro=True))
+
+    def test_yangyang_e_needs_a_lit_icon_not_just_no_cooldown(self):
+        yangyang = YangYangSp.__new__(YangYangSp)
+        yangyang.available = MagicMock(return_value=None)
+        self.assertFalse(yangyang.resonance_available())
+        yangyang.available.assert_called_once_with('resonance')
 
 
 if __name__ == '__main__':

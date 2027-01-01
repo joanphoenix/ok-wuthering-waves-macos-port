@@ -21,6 +21,10 @@ class YangYangSp(BaseChar):
     def __repr__(self):
         return self.DISPLAY_NAME
 
+    def resonance_available(self, current=None, check_ready=False, check_cd=False):
+        # Her unlit E shows no cooldown digits, so the icon has to be lit too.
+        return self.available('resonance')
+
     def do_perform(self):
         duration = self.INTRO_PERFORM_DURATION if self.has_intro else self.PERFORM_DURATION
         start = time.time()
