@@ -33,6 +33,7 @@ class Qingxiao(BaseChar):
                             # h2 多段命中的后半段会把 R 能量打满;等 R 图标亮(上限 1.5s)再开大
                             self.task.wait_until(lambda: self.liberation_available(), time_out=1.5)
                         self.click_liberation()
+                        self.click_echo(time_out=0)  # her rotation ends Liberation > Echo > Outro
                         broke_on_h2 = True
                         break
                 elif self.cast_enhanced_resonance():
