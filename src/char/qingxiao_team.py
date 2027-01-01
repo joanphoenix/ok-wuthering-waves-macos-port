@@ -3,7 +3,7 @@ from src.char.BaseChar import SwitchPriority
 
 ORDER = ('Mornye', 'Denia', 'Qingxiao')
 # Longest a support keeps attacking to fill concerto before leaving anyway.
-SUPPORT_TIMEOUT = 6
+SUPPORT_TIMEOUT = 12
 
 
 def is_qingxiao_team(task):
