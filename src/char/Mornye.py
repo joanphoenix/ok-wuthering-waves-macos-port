@@ -31,7 +31,9 @@ class Mornye(BaseChar):
         self.switch_next_char()
 
     def switch_next_char(self, *args, **kwargs):
-        if is_qingxiao_team(self.task):
+        from src.char.Linnai import Linnai
+        # Her Outro goes to the next character in these teams, so leave only once it is ready.
+        if is_qingxiao_team(self.task) or self.task.has_char(Linnai):
             start = time.time()
             while not self.is_con_full() and self.time_elapsed_accounting_for_freeze(start) < SUPPORT_TIMEOUT:
                 if not self.click_resonance()[0]:
