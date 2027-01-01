@@ -7,6 +7,7 @@ from src.char.qingxiao_team import team_priority
 
 class Qingxiao(BaseChar):
     HEAVY_TIMEOUT = 2
+    ROTATION_TIMEOUT = 25
     # 图标连续"暗"满该时长才确认释放(去抖)
     HEAVY_CONFIRM = 0.25
     # Her E cannot be seen off field, so after a short visit only an Intro brings her back for a while.
@@ -45,17 +46,12 @@ class Qingxiao(BaseChar):
         start = time.time()
         broke_on_h2 = False
         if self.must_cast_lib_this_turn:
-            while self.time_elapsed_accounting_for_freeze(start) < 18:
+            while self.time_elapsed_accounting_for_freeze(start) < self.ROTATION_TIMEOUT:
                 self.cycle_start()
                 if heavy := self.handle_heavy():
                     self.f_break()
                     if heavy == Labels.qingxiao_h2:
-                        # 第二次(强化)重击:图标已被 handle_heavy 确认灭(真释放)才回到这 → 开 R
-                        if self.task is not None and not self.liberation_available():
-                            # h2 多段命中的后半段会把 R 能量打满;等 R 图标亮(上限 1.5s)再开大
-                            self.task.wait_until(lambda: self.liberation_available(), time_out=1.5)
-                        self.click_liberation()
-                        self.click_echo(time_out=0)  # her rotation ends Liberation > Echo > Outro
+                        self.finish_with_liberation()
                         broke_on_h2 = True
                         break
                 elif self.cast_enhanced_resonance():
@@ -63,13 +59,23 @@ class Qingxiao(BaseChar):
                 else:
                     self.click()
                 self.cycle_sleep()
-            if not broke_on_h2:
-                self.handle_heavy()
+            # The time limit can fall on the second heavy: still cast Liberation before leaving.
+            if not broke_on_h2 and (self.handle_heavy() == Labels.qingxiao_h2 or self.liberation_available()):
+                self.finish_with_liberation()
+                broke_on_h2 = True
 
         if broke_on_h2 and self.task is not None:
             # R 未放出时(按钮没亮),强化重击落地动画还没结束就切会撞 not_in_team ERROR;等切人判定稳定再切
             self.task.wait_until(lambda: self.task.in_team()[0], time_out=1.0)
         self.switch_next_char()
+
+    def finish_with_liberation(self):
+        # 第二次(强化)重击:图标已被 handle_heavy 确认灭(真释放)才回到这 → 开 R
+        if self.task is not None and not self.liberation_available():
+            # h2 多段命中的后半段会把 R 能量打满;等 R 图标亮(上限 1.5s)再开大
+            self.task.wait_until(lambda: self.liberation_available(), time_out=1.5)
+        self.click_liberation()
+        self.click_echo(time_out=0)  # her rotation ends Liberation > Echo > Outro
 
     def enhanced_resonance_available(self):
         return bool(self.task.find_one(Labels.qingxiao_e, threshold=0.7))
