@@ -1,10 +1,5 @@
-import sys
 import time
 
-if sys.platform == "win32":
-    import win32gui
-else:
-    win32gui = None
 from pynput import mouse, keyboard
 
 from ok import og
@@ -93,6 +88,7 @@ class Recorder:
                 height = hw.real_height or hw.height
                 return self.normalize_coords(rel_x, rel_y, width, height)
             if self.target_hwnd:
+                import win32gui
                 # ClientToScreen with (0,0) gives the top-left of the content area in screen coordinates
                 client_pos = win32gui.ClientToScreen(self.target_hwnd, (0, 0))
                 left, top, right, bottom = win32gui.GetClientRect(self.target_hwnd)

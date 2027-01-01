@@ -4,8 +4,8 @@ A macOS (Apple Silicon) port of [ok-wuthering-waves](https://github.com/ok-oldki
 
 | Version | |
 | --- | --- |
-| Upstream release | [v4.0.4](https://github.com/ok-oldking/ok-wuthering-waves/releases/tag/v4.0.4) |
-| Vendored engine | **ok-script 3.0.38**, plus the macOS changes in [ok-script/MACOS_PATCHES.md](ok-script/MACOS_PATCHES.md) |
+| Upstream release | [v4.0.5](https://github.com/ok-oldking/ok-wuthering-waves/releases/tag/v4.0.5) |
+| Vendored engine | **ok-script 3.0.39**, plus the macOS changes in [ok-script/MACOS_PATCHES.md](ok-script/MACOS_PATCHES.md) |
 | Recorded in | [`.github/upstream.json`](.github/upstream.json), which the sync tooling keeps up to date |
 
 > [!WARNING]
@@ -28,7 +28,7 @@ A macOS (Apple Silicon) port of [ok-wuthering-waves](https://github.com/ok-oldki
 
 ## What's different from upstream
 
-Upstream targets Windows. This fork keeps upstream's tasks and game logic and adds a macOS layer:
+Upstream mainly targets Windows. This fork keeps upstream's tasks and game logic and adds a macOS layer:
 
 - **Capture:** ScreenCaptureKit on macOS 14 and later, with CoreGraphics (Quartz) window capture as the fallback, instead of Windows Graphics Capture and BitBlt.
 - **Input:** keyboard and mouse input sent as Quartz events, instead of Win32 messages.
@@ -38,6 +38,8 @@ Upstream targets Windows. This fork keeps upstream's tasks and game logic and ad
 - **Launcher:** `run_macos.sh` sets up a Python 3.12 virtual environment and installs [requirements-macos.txt](requirements-macos.txt). Upstream's `requirements.txt` is the Windows lock file and does not install on a Mac.
 - **Single instance:** opening the tool a second time leaves the running copy alone. Upstream on Windows replaces it.
 - **Not available on macOS:** the web interface (`--web`; upstream's `main_web*.py` files are left in place but unsupported here), and Windows-only features such as the child-session (Remote Desktop) mode, the Windows 11 cloud-game device, Task Scheduler scheduling, and the Auto HDR and GPU driver checks.
+
+Since v4.0.5, upstream has an experimental Mac mode of its own ([docs/development/mac-foreground.md](docs/development/mac-foreground.md), in Chinese). It needs the Simplified Chinese client, the Asia server and a 1920 × 1080 full-screen main display, and covers only entering the game, reading daily status and a guarded Daily Task. This fork includes that code but doesn't use it: `main.py` always opens the fork's own app, so the `main.py enter`, `status`, `daily` and `mcp` commands in that guide don't apply here.
 
 Every changed ok-script file is listed in [MACOS_PATCHES.md](ok-script/MACOS_PATCHES.md), and CI checks that the list is complete.
 

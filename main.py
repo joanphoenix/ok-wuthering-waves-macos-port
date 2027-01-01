@@ -1,4 +1,5 @@
 if __name__ == '__main__':
+    # macOS port: upstream sends macOS to src/macos_entry.py here. The port opens its own app instead.
     import logging
     import pyappify
 

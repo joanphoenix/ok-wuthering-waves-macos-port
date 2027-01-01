@@ -6,13 +6,9 @@ Ctrl+Alt+D / Ctrl+Alt+S hotkeys are added only in debug mode.
 
 import os
 import re
-import sys
 import threading
 import time
-if sys.platform == "win32":
-    from ctypes import byref, windll, wintypes
-else:
-    byref = windll = wintypes = None
+from ctypes import byref, wintypes
 from dataclasses import dataclass, field
 
 from PySide6.QtCore import QCoreApplication, QRectF, QSize, Qt, QTimer, QUrl, Signal
@@ -31,6 +27,10 @@ from ok.ui.qt.kit.theme import theme
 from ok.ui.qt.shell import diagnostics
 from ok.util.explorer import open_explorer_folder, reveal_in_explorer
 from ok.util.logger import Logger
+from ok.util.os_support import IS_WINDOWS
+
+if IS_WINDOWS:
+    from ctypes import windll
 
 logger = Logger.get_logger(__name__)
 
@@ -281,7 +281,7 @@ class DiagnosisPage(QWidget):
         self._show_selection()
 
         self.hotkey_handler = None
-        if debug and exit_event is not None:
+        if IS_WINDOWS and debug and exit_event is not None:
             from ok import Handler
             # Hotkeys are registered to, and polled on, their own thread so that a
             # busy tool (capture waiting for WGC) cannot block Ctrl+Alt+D.
@@ -482,8 +482,6 @@ class DiagnosisPage(QWidget):
     # --- debug hotkeys --------------------------------------------------------------
 
     def bind_hot_keys(self) -> None:
-        if windll is None:
-            return
         mod_alt, mod_control, vk_d, vk_s = 0x0001, 0x0002, 0x44, 0x53
         if not windll.user32.RegisterHotKey(None, HOTKEY_DUMP, mod_alt | mod_control, vk_d):
             logger.debug("Failed to register hotkey for Alt+Ctrl+D")
@@ -491,8 +489,6 @@ class DiagnosisPage(QWidget):
             logger.debug("Failed to register hotkey for Alt+Ctrl+S")
 
     def check_hotkey(self) -> None:
-        if windll is None or wintypes is None:
-            return
         msg = wintypes.MSG()
         if windll.user32.PeekMessageW(byref(msg), None, 0, 0, 1) and msg.message == 0x0312:  # WM_HOTKEY
             if msg.wParam == HOTKEY_DUMP:
@@ -504,6 +500,5 @@ class DiagnosisPage(QWidget):
 
     @staticmethod
     def unregister() -> None:
-        if windll is not None:
-            windll.user32.UnregisterHotKey(None, HOTKEY_DUMP)
-            windll.user32.UnregisterHotKey(None, HOTKEY_CAPTURE)
+        windll.user32.UnregisterHotKey(None, HOTKEY_DUMP)
+        windll.user32.UnregisterHotKey(None, HOTKEY_CAPTURE)

@@ -3,7 +3,7 @@ import hashlib
 import importlib
 import logging
 import os
-import platform
+import platform as stdlib_platform
 import sys
 import threading
 import time
@@ -1199,7 +1199,9 @@ class OK:
         if ocr := self.config.get('ocr'):
             isascii, path = install_path_isascii()
             ocr_target_height = ocr.get('target_height', 0)
-            if not isascii:
+            # The Windows OCR loader requires an ASCII install path. Native
+            # macOS OpenVINO accepts Unicode .app and user directory names.
+            if not isascii and sys.platform != 'darwin':
                 logger.info(f'show_path_ascii_error')
                 self.init_error = True
                 if self.should_init_task_manager_headless():
@@ -1350,7 +1352,7 @@ class OkGlobals:
             self.use_dml = False
             logger.info(f'use_dml result is {self.use_dml}')
             return
-        window_build_number_str = platform.version().split(".")[-1]
+        window_build_number_str = stdlib_platform.version().split(".")[-1]
         window_build_number = int(window_build_number_str) if window_build_number_str.isdigit() else 0
         use_dml = window_build_number >= 18362
         logger.info(f'use_dml result is {use_dml}')

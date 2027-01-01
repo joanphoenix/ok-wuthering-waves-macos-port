@@ -1,5 +1,6 @@
 import re
 import time
+from copy import copy
 
 import cv2
 import numpy as np
@@ -296,26 +297,34 @@ class CombatCheck(BaseWWTask):
             return getattr(current_char, 'target_box_short_combat_check', False)
         return False
 
+    def _target_region(self, name):
+        box = self.get_box_by_name(name)
+        # The Mac HUD puts the lock glyph up to 16 px farther right.
+        if self.mac_foreground and (self.width, self.height) == (1920, 1080):
+            box = copy(box)
+            box.width += 22
+        return box
+
     def has_target(self, double_check=False):
         if self.is_browser():
             return self.cloud_has_target()
         threshold = 0.6
         has_name, no_name = self.get_target_names()
-        best = self.find_best_match_in_box(self.get_box_by_name(has_name).scale(1.1), [has_name, no_name],
+        best = self.find_best_match_in_box(self._target_region(has_name).scale(1.1), [has_name, no_name],
                                            threshold=threshold)
         if not best:
-            best = self.find_best_match_in_box(self.get_box_by_name('box_target_enemy_long'),
+            best = self.find_best_match_in_box(self._target_region('box_target_enemy_long'),
                                                [has_name, no_name],
                                                threshold=threshold)
         if not best:
-            best = self.find_best_match_in_box(self.get_box_by_name('target_box_long2'), [has_name, no_name],
+            best = self.find_best_match_in_box(self._target_region('target_box_long2'), [has_name, no_name],
                                                threshold=threshold)
         if not best and self.allow_target_box_short_combat_check() and self.find_best_match_in_box(
-                self.get_box_by_name('target_box_short'), [has_name, no_name], threshold=threshold):
+                self._target_region('target_box_short'), [has_name, no_name], threshold=threshold):
             return True
 
         if not best:
-            best = self.find_best_match_in_box(self.get_box_by_name(has_name).scale(1.1, 2.0),
+            best = self.find_best_match_in_box(self._target_region(has_name).scale(1.1, 2.0),
                                                [has_name, no_name],
                                                threshold=threshold)
             if best and self.esc_count == 0:
