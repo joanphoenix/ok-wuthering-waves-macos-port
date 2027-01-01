@@ -9,6 +9,7 @@ from src.char.Mornye import Mornye
 from src.char.Qingxiao import Qingxiao
 from src.char.Suisui import Suisui
 from src.char.YangYangSp import YangYangSp
+from src.Labels import Labels
 
 
 class TestCharRotation(unittest.TestCase):
@@ -146,6 +147,19 @@ class TestCharRotation(unittest.TestCase):
             denia.do_perform()
             self.assertEqual(3 if team else 2, denia.click.call_count)
             denia.switch_next_char.assert_called_once()
+
+    def test_qingxiao_casts_liberation_when_the_time_limit_falls_on_her_second_heavy(self):
+        qingxiao = Qingxiao.__new__(Qingxiao)
+        qingxiao.task = MagicMock()
+        qingxiao.has_intro = True
+        qingxiao.has_all_buff = lambda: True
+        qingxiao.time_elapsed_accounting_for_freeze = lambda start: Qingxiao.ROTATION_TIMEOUT + 1
+        qingxiao.handle_heavy = lambda: Labels.qingxiao_h2
+        qingxiao.liberation_available = lambda: True
+        qingxiao.click_liberation = MagicMock()
+        qingxiao.click_echo = qingxiao.switch_next_char = MagicMock()
+        qingxiao.do_perform()
+        qingxiao.click_liberation.assert_called_once()
 
 
 if __name__ == '__main__':
