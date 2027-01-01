@@ -28,7 +28,7 @@ class AutoLoginTask(BaseWWTask, TriggerTask):
             return enter_world(self)
         if self.logged_in:
             # Another task, such as Auto Combat, can see the team first and set logged_in.
-            if self._saw_login:
+            if getattr(self, '_saw_login', False):  # other tasks borrow this run()
                 self._after_login()
             # The world is visible for a moment before the monthly card covers it.
             if time.monotonic() < self._monthly_card_deadline and self.handle_monthly_card():
