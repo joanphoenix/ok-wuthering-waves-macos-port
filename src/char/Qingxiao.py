@@ -2,6 +2,7 @@ import time
 
 from src.Labels import Labels
 from src.char.BaseChar import BaseChar, SwitchPriority
+from src.char.qingxiao_team import team_priority
 
 
 class Qingxiao(BaseChar):
@@ -21,6 +22,8 @@ class Qingxiao(BaseChar):
         self.last_short_visit = -1
 
     def get_switch_priority(self, current_char=None, has_intro=False, target_low_con=False):
+        if (priority := team_priority(self, current_char)) is not None:
+            return priority
         # Without both buffs she leaves at once, so let the teammate whose buff is missing take the Intro.
         # The current character's buff starts with this switch, so only the third one is checked.
         if has_intro and any(char and char is not self and char is not current_char and not char.has_buff()
