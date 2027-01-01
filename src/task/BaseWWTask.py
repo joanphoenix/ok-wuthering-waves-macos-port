@@ -1583,10 +1583,14 @@ def isolate_white_text_to_black(cv_image):
     Returns:
         Black and white image (NumPy array), where matches are black.
     """
-    match_mask = cv2.inRange(cv_image, black, lower_white_none_inclusive)
-    output_image = cv2.cvtColor(match_mask, cv2.COLOR_GRAY2BGR)
+    return _isolate_text_to_black(cv_image, lower_white_none_inclusive)
 
-    return output_image
+
+def _isolate_text_to_black(cv_image, threshold):
+    # All three channels must pass: the yellow Liberation ring is bright in only two, and
+    # keeping it wrapped the cooldown number in brackets that OCR read as 0.
+    text_mask = cv2.inRange(cv_image, threshold + 1, np.array([255, 255, 255], dtype=np.uint8))
+    return cv2.cvtColor(cv2.bitwise_not(text_mask), cv2.COLOR_GRAY2BGR)
 
 
 def isolate_dim_text_to_black(cv_image):
@@ -1596,10 +1600,7 @@ def isolate_dim_text_to_black(cv_image):
     近白阈值(240)会把它们和背景一起抹掉, 于是 CD 读成 0、技能被误判为可用。
     这里把 >120 的像素当文字, 只用于近白阈值一个数字都读不到的情况。
     """
-    match_mask = cv2.inRange(cv_image, black, lower_dim_text)
-    output_image = cv2.cvtColor(match_mask, cv2.COLOR_GRAY2BGR)
-
-    return output_image
+    return _isolate_text_to_black(cv_image, lower_dim_text)
 
 
 def convert_bw(cv_image):

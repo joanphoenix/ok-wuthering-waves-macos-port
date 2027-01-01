@@ -591,6 +591,7 @@ class BaseChar:
         combat decisions only in these fields; they are refreshed whenever the
         team is re-read from the screen.
         """
+        self.is_down = False  # set when switching opens the revive dialog
         self.has_intro = False
         self.has_sub_dps_intro = False
         self.current_con = 0

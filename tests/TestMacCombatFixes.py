@@ -1,0 +1,45 @@
+import unittest
+from unittest.mock import MagicMock
+
+import numpy as np
+
+from src.task.BaseCombatTask import BaseCombatTask
+from src.task.BaseWWTask import isolate_dim_text_to_black, isolate_white_text_to_black
+
+
+class TestCooldownTextFilter(unittest.TestCase):
+    def test_yellow_ring_is_not_text(self):
+        image = np.array([[[255, 255, 255], [120, 250, 255], [137, 137, 137], [40, 40, 40]]], dtype=np.uint8)
+        bright = isolate_white_text_to_black(image)[0, :, 0].tolist()
+        dim = isolate_dim_text_to_black(image)[0, :, 0].tolist()
+        self.assertEqual([0, 255, 255, 255], bright)
+        self.assertEqual([0, 255, 0, 255], dim)
+
+
+class TestDownedCharacter(unittest.TestCase):
+    def test_downed_character_is_not_a_switch_target(self):
+        task = BaseCombatTask.__new__(BaseCombatTask)
+        current, downed = MagicMock(), MagicMock(is_down=True)
+        task.chars = [current, downed]
+        self.assertIs(current, task._choose_switch_target(current, False))
+
+    def test_revive_dialog_while_switching_skips_that_character(self):
+        task = BaseCombatTask.__new__(BaseCombatTask)
+        current, downed, other = MagicMock(index=0), MagicMock(index=1), MagicMock(index=2)
+        current.last_switch_time = 0
+        downed.wait_switch.return_value = other.wait_switch.return_value = False
+        task._choose_switch_target = MagicMock(side_effect=[downed, other])
+        for name in ('update_lib_portrait_icon', 'check_combat', 'next_frame', 'send_key', 'sleep', 'click',
+                     'log_debug', 'close_revive_popup', 'add_freeze_duration', '_record_switch_chain'):
+            setattr(task, name, MagicMock())
+        task.find_one = MagicMock(return_value=True)
+        task.switch_char_time_out = 5
+        task.in_team = MagicMock(side_effect=[(True, 0, 3), (False, -1, 0), (False, -1, 0), (True, 2, 3)])
+        task.switch_next_char(current, free_intro=True)
+        task.close_revive_popup.assert_called_once()
+        self.assertIs(True, downed.is_down)
+        self.assertTrue(other.is_current_char)
+
+
+if __name__ == '__main__':
+    unittest.main()

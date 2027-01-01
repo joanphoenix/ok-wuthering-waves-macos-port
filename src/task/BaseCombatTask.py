@@ -883,7 +883,7 @@ class BaseCombatTask(CombatCheck):
     def _choose_switch_target(self, current_char, has_intro, target_low_con=False):
         candidates = [
             char for char in self.chars
-            if char is not None and char != current_char
+            if char is not None and char != current_char and getattr(char, 'is_down', False) is not True
         ]
         if not candidates:
             return current_char
@@ -988,6 +988,19 @@ class BaseCombatTask(CombatCheck):
         while True:
             in_team, current_index, _ = self.in_team()
             already_switched = in_team and current_index == switch_to.index
+            if last_click and not in_team and self.find_one('revive_confirm_hcenter_vcenter', threshold=0.8):
+                # The key we pressed belongs to a downed character: close the item dialog and skip them.
+                logger.info(f'switch_next_char {switch_to} is down, skip until combat ends')
+                self.close_revive_popup()
+                switch_to.is_down = True
+                switch_to = self._choose_switch_target(current_char, has_intro, target_low_con=target_low_con)
+                if not switch_to or switch_to == current_char:
+                    current_char.continues_normal_attack(0.2)
+                    return
+                self._apply_intro_flags(current_char, switch_to, has_intro)
+                last_click = 0
+                start = time.time()
+                continue
             if not already_switched and not (isinstance(switch_to, ShoreKeeper) and has_intro):
                 self.check_combat()
             now = time.time()
