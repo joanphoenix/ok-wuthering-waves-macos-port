@@ -40,6 +40,13 @@ class TestAutoLogin(unittest.TestCase):
         self.task.run()
         self.assertEqual(2, self.task.handle_monthly_card.call_count)
 
+    def test_world_recognized_by_another_task_first_still_checks(self):
+        self.task.login_screen_visible = True
+        self.task.run()
+        self.app.logged_in = True
+        self.task.handle_monthly_card.return_value = True
+        self.assertTrue(self.task.run())
+
     def test_check_stops_after_the_window(self):
         self.login()
         self.now += LOGIN_MONTHLY_CARD_WINDOW
