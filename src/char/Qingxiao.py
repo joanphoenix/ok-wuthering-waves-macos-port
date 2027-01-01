@@ -8,16 +8,26 @@ class Qingxiao(BaseChar):
     HEAVY_TIMEOUT = 2
     # 图标连续"暗"满该时长才确认释放(去抖)
     HEAVY_CONFIRM = 0.25
+    # Her E cannot be seen off field, so after a short visit only an Intro brings her back for a while.
+    SHORT_VISIT_LOCKOUT = 6
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.must_cast_lib_this_turn = False
+        self.last_short_visit = -1
+
+    def reset_state(self):
+        super().reset_state()
+        self.last_short_visit = -1
 
     def get_switch_priority(self, current_char=None, has_intro=False, target_low_con=False):
         # Without both buffs she leaves at once, so let the teammate whose buff is missing take the Intro.
         # The current character's buff starts with this switch, so only the third one is checked.
         if has_intro and any(char and char is not self and char is not current_char and not char.has_buff()
                              for char in self.task.chars):
+            return SwitchPriority.NO
+        if (not has_intro and self.last_short_visit > 0
+                and self.time_elapsed_accounting_for_freeze(self.last_short_visit) < self.SHORT_VISIT_LOCKOUT):
             return SwitchPriority.NO
         return super().get_switch_priority(current_char, has_intro, target_low_con)
 
@@ -26,6 +36,7 @@ class Qingxiao(BaseChar):
 
         if not self.must_cast_lib_this_turn:
             self.cast_enhanced_resonance()
+            self.last_short_visit = time.time()
             return self.switch_next_char()
 
         start = time.time()

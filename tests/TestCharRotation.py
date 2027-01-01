@@ -102,6 +102,18 @@ class TestCharRotation(unittest.TestCase):
         self.assertFalse(yangyang.resonance_available())
         yangyang.available.assert_called_once_with('resonance')
 
+    def test_qingxiao_waits_for_an_intro_after_a_short_visit(self):
+        qingxiao = Qingxiao.__new__(Qingxiao)
+        qingxiao.task = MagicMock(chars=[qingxiao])
+        qingxiao.last_short_visit = 1
+        elapsed = [2]
+        qingxiao.time_elapsed_accounting_for_freeze = lambda start: elapsed[0]
+        with patch('src.char.BaseChar.BaseChar.get_switch_priority', return_value=SwitchPriority.NORMAL):
+            self.assertEqual(SwitchPriority.NO, qingxiao.get_switch_priority(has_intro=False))
+            self.assertEqual(SwitchPriority.NORMAL, qingxiao.get_switch_priority(has_intro=True))
+            elapsed[0] = Qingxiao.SHORT_VISIT_LOCKOUT + 1
+            self.assertEqual(SwitchPriority.NORMAL, qingxiao.get_switch_priority(has_intro=False))
+
 
 if __name__ == '__main__':
     unittest.main()
