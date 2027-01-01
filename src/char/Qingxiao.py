@@ -1,7 +1,7 @@
 import time
 
 from src.Labels import Labels
-from src.char.BaseChar import BaseChar
+from src.char.BaseChar import BaseChar, SwitchPriority
 
 
 class Qingxiao(BaseChar):
@@ -12,6 +12,14 @@ class Qingxiao(BaseChar):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.must_cast_lib_this_turn = False
+
+    def get_switch_priority(self, current_char=None, has_intro=False, target_low_con=False):
+        # Without both buffs she leaves at once, so let the teammate whose buff is missing take the Intro.
+        # The current character's buff starts with this switch, so only the third one is checked.
+        if has_intro and any(char and char is not self and char is not current_char and not char.has_buff()
+                             for char in self.task.chars):
+            return SwitchPriority.NO
+        return super().get_switch_priority(current_char, has_intro, target_low_con)
 
     def do_perform(self):
         self.must_cast_lib_this_turn = self.has_all_buff() and self.has_intro
