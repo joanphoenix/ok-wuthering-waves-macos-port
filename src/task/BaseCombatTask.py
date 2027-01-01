@@ -967,6 +967,12 @@ class BaseCombatTask(CombatCheck):
                 self.sleep(0.05)
                 self.next_frame()
                 current_con = current_char.get_current_con()
+            # Almost full: a few more hits give the teammate an Intro instead of losing the Outro.
+            start = time.time()
+            while 0.9 <= current_con < 1 and time.time() - start < CON_TOP_UP_TIMEOUT:
+                current_char.continues_normal_attack(0.2)
+                self.next_frame()
+                current_con = current_char.get_current_con()
             if current_con == 1:
                 has_intro = True
 
@@ -1483,6 +1489,7 @@ def _con_color_hue(color_range):
 
 
 con_hues = [_con_color_hue(color_range) for color_range in con_colors]  # OpenCV hue (0-179) per element
+CON_TOP_UP_TIMEOUT = 2
 MAX_SUPPORT_CHAIN_WITHOUT_INTRO = 1  # support-to-support switches without intro before returning to main DPS
 CON_RING_INNER_RATIO = 0.35119  # ring band radius as a fraction of the con box height
 CON_RING_OUTER_RATIO = 0.42261

@@ -41,5 +41,18 @@ class TestDownedCharacter(unittest.TestCase):
         self.assertTrue(other.is_current_char)
 
 
+class TestConcertoTopUp(unittest.TestCase):
+    def test_almost_full_concerto_is_filled_before_switching(self):
+        for first, attacks in ((0.96, 1), (0.5, 0)):
+            task = BaseCombatTask.__new__(BaseCombatTask)
+            current = MagicMock()
+            current.get_current_con.side_effect = [first, first, 1] if attacks else [first]
+            task.update_lib_portrait_icon = task.sleep = task.next_frame = MagicMock()
+            task._choose_switch_target = MagicMock(return_value=current)
+            task.switch_next_char(current)
+            self.assertEqual(attacks + 1, current.continues_normal_attack.call_count)
+            task._choose_switch_target.assert_called_once_with(current, bool(attacks), target_low_con=False)
+
+
 if __name__ == '__main__':
     unittest.main()
