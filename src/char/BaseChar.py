@@ -650,11 +650,18 @@ class BaseChar:
                     return False
             else:
                 start = time.time()
+                pressed = False
                 while not self.has_cd('liberation') and time.time() - start < wait_if_cd_ready:
                     self.send_liberation_key(after_sleep=0.05)
+                    pressed = True
                     if self.task.wait_until(lambda: not self.task.in_team()[0], time_out=0.1):
                         self.task.in_liberation = True
                         self.logger.debug(f'not in_team successfully casted liberation')
+                        break
+                # The cooldown can show before the HUD hides: our press worked, so wait for the animation.
+                if (not self.task.in_liberation and pressed and self.has_cd('liberation')
+                        and self.task.wait_until(lambda: not self.task.in_team()[0], time_out=0.6)):
+                    self.task.in_liberation = True
                 if not self.task.in_liberation:
                     return False
         start = time.time()
