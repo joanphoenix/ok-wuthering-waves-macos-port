@@ -52,7 +52,7 @@ class Lucilla(BaseChar):
 
             self.charge_once()
 
-        return False
+        return self.try_liberation()  # the last charge may have filled the bar
 
     def charge_once(self):
         """攒 1 格回路能量: E 可用优先长按 E、否则蓄力重击.

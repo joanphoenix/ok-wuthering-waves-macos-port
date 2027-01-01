@@ -48,6 +48,8 @@ class Suisui(BaseChar):
             self.cycle_start()
             if not self.has_intro:
                 if self.try_e():
+                    self.task.next_frame()
+                    self.click_liberation(wait_if_cd_ready=0)  # don't leave a ready Liberation unused
                     # do_perform switches once after this returns; switching here too
                     # sent a second switch from a character no longer on field.
                     return
