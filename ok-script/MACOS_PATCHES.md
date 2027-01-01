@@ -12,6 +12,12 @@ The command downloads the release named in `.github/upstream.json`, compares it 
 
 When you change a file under `ok-script/` that isn't listed, add it to the right section with a short reason.
 
+## Upstream's own macOS support
+
+ok-script 3.0.39 added a macOS backend of its own: `ok/device/capture_methods/screencapturekit.py`, `ok/device/interaction_methods/quartz.py`, `ok/device/window_target/` and `ok/device/services/`. Those files are unchanged here, and nothing in the port uses them. They only switch on when an app's config has a `macos` section. The port's `config.py` has none: it sets up the game window through the `windows` section, which leads to the files listed below.
+
+Don't add a `macos` section to `config.py` without testing on a Mac. It would replace the port's capture, input and window finding with upstream's.
+
 ## New files
 
 These files don't exist upstream.
@@ -55,11 +61,9 @@ These modules import `win32api`, `win32gui`, `ctypes.windll`, `winreg` or simila
 - `ok/notification/windows_messenger.py`
 - `ok/ui/overlay/win32_gdi.py`
 - `ok/ui/qt/MainWindow.py`
-- `ok/ui/qt/debug/OverlayWidget.py`: reads the cursor and modifier keys from Qt instead of `win32api`.
-- `ok/ui/qt/debug/diagnosis_page.py`
+- `ok/ui/qt/debug/OverlayWidget.py`: reads the cursor and modifier keys from Qt instead of `win32api`. Upstream skips this off Windows.
 - `ok/ui/qt/kit/window.py`
-- `ok/ui/qt/shell/run_bar.py`: the Windows hotkey poll is off on macOS.
-- `ok/ui/qt/tasks/RecordScript.py`
+- `ok/ui/qt/tasks/RecordScript.py`: leaves out upstream's Windows-only check, so the script recorder still starts on macOS.
 - `ok/ui/qt/tasks/schedule_index_sync.py`
 - `ok/util/gpu_driver_settings.py`
 - `ok/util/window.py`: selects a macOS back end that serves window discovery and geometry from `window_macos`.
@@ -104,8 +108,6 @@ These modules import `win32api`, `win32gui`, `ctypes.windll`, `winreg` or simila
 - `README.md`: notes on the port.
 
 ### Tests changed for macOS
-
-- `tests/test_cli.py`: uses the Windows no-console creation flag only on Windows; the worker-thread exit regression runs on macOS too.
 
 - `tests/test_executor_jobs.py`: fixes a timing race that failed on macOS CI.
 - `tests/test_task_executor_next_frame.py`: releases the capture lock once `next_frame` is waiting, instead of after a fixed 50 ms that the macOS CI runner sometimes missed.

@@ -54,7 +54,7 @@ class TestCli(unittest.TestCase):
             done = subprocess.run(
                 [sys.executable, '-m', 'ok.cli', 'run_task', 'no_such_task', '--config', 'fixture:config'],
                 cwd=folder, env=env, capture_output=True, timeout=60,
-                creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == 'win32' else 0)
+                creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0)
         self.assertEqual(1, done.returncode)
         self.assertIn(b'Task not found: no_such_task', done.stderr)
 

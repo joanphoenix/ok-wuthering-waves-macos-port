@@ -1,16 +1,5 @@
-import ctypes
 import re
 import sys
-if sys.platform == "win32":
-    from ctypes import wintypes
-    import win32con
-    import win32gui
-    import win32process
-else:
-    wintypes = None
-    win32con = None
-    win32gui = None
-    win32process = None
 
 from ok import Box
 from ok.task.exceptions import WaitFailedException
@@ -27,12 +16,16 @@ ACCOUNT_CONFIGURATION = 'Account Configuration'
 
 CB_GETCOUNT, CB_GETCURSEL, CB_GETLBTEXT, CB_GETLBTEXTLEN, CB_SETCURSEL = 0x146, 0x147, 0x148, 0x149, 0x14E
 CBN_SELCHANGE = 1
-if sys.platform == "win32":
+if sys.platform == 'win32':
+    import ctypes
+    from ctypes import wintypes
+    import win32con
+    import win32gui
+    import win32process
+
     _SendMessageW = ctypes.windll.user32.SendMessageW
     _SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
     _SendMessageW.restype = ctypes.c_ssize_t
-else:
-    _SendMessageW = None
 
 
 def normalize_account_name(account):

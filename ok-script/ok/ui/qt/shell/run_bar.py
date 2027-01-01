@@ -7,11 +7,7 @@ task pages; this bar never starts a specific task.
 """
 
 import time
-import sys
-if sys.platform == "win32":
-    from ctypes import byref, windll, wintypes
-else:
-    byref = windll = wintypes = None
+from ctypes import byref, wintypes
 from dataclasses import dataclass
 
 from PySide6.QtCore import QCoreApplication, QSize, Qt, QTimer, Signal
@@ -26,6 +22,10 @@ from ok.ui.qt.kit.labels import Label
 from ok.ui.qt.kit.theme import set_style_property, theme
 from ok.ui.qt.shell.connection import ConnectionPopover
 from ok.util.logger import Logger
+from ok.util.os_support import IS_WINDOWS
+
+if IS_WINDOWS:
+    from ctypes import windll
 
 logger = Logger.get_logger(__name__)
 
@@ -234,13 +234,15 @@ class RunBar(QFrame):
         self.basic_options = og.executor.basic_options
         self.current_hotkey = "UNINIT"
         self.handler = Handler(exit_event, "RunBarHotkey")
-        if windll is not None:
+        if IS_WINDOWS:
             self.handler.post(self._check_hotkey, 0.1)
         self.refresh()
 
     # --- state ----------------------------------------------------------------
 
     def hotkey(self) -> str:
+        if not IS_WINDOWS:
+            return ""
         hotkey = self.basic_options.get('Start/Stop')
         return hotkey if hotkey and hotkey != 'None' else ""
 
@@ -347,13 +349,11 @@ class RunBar(QFrame):
 
     def _release_hotkey(self) -> None:
         # The hotkey belongs to the thread that registered it, so release it there.
-        if windll is None: return
-        windll.user32.UnregisterHotKey(None, HOTKEY_ID)
+        if IS_WINDOWS:
+            windll.user32.UnregisterHotKey(None, HOTKEY_ID)
         self.handler.stop()
 
     def _check_hotkey(self) -> None:
-        if windll is None or wintypes is None:
-            return
         new_hotkey = self.basic_options.get('Start/Stop')
         if new_hotkey != self.current_hotkey:
             self._rebind_hotkey(new_hotkey)
@@ -367,7 +367,6 @@ class RunBar(QFrame):
 
     @staticmethod
     def _rebind_hotkey(hotkey) -> None:
-        if windll is None: return
         windll.user32.UnregisterHotKey(None, HOTKEY_ID)
         if hotkey and hotkey != 'None' and hotkey in HOTKEY_KEYS:
             if not windll.user32.RegisterHotKey(None, HOTKEY_ID, 0, HOTKEY_KEYS[hotkey]):
