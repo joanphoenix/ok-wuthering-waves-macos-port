@@ -161,6 +161,21 @@ class TestCharRotation(unittest.TestCase):
         qingxiao.do_perform()
         qingxiao.click_liberation.assert_called_once()
 
+    def test_mornye_fills_concerto_before_leaving_a_linnai_team(self):
+        for has_linnai, attacks in ((True, 2), (False, 0)):
+            mornye = Mornye.__new__(Mornye)
+            mornye.task = MagicMock(chars=[mornye])
+            mornye.task.has_char.return_value = has_linnai
+            mornye.is_con_full = MagicMock(side_effect=[False, False, True])
+            mornye.time_elapsed_accounting_for_freeze = lambda start: 0
+            mornye.click_resonance = lambda: (False,)
+            mornye.click = MagicMock()
+            mornye.click_liberation = mornye.sleep = MagicMock()
+            with patch('src.char.BaseChar.BaseChar.switch_next_char') as switch:
+                mornye.switch_next_char()
+            self.assertEqual(attacks, mornye.click.call_count)
+            switch.assert_called_once()
+
 
 if __name__ == '__main__':
     unittest.main()
