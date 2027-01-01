@@ -648,6 +648,8 @@ class TestChar(TaskTestCase):
         suisui.forte2_available = lambda: False
         suisui.cycle_start = lambda: None
         suisui.try_e = lambda: True
+        suisui.task = type('Task', (), {'next_frame': lambda self: None})()
+        suisui.click_liberation = lambda **kwargs: False
         suisui.time_elapsed_accounting_for_freeze = lambda start, *args, **kwargs: 0
 
         suisui.do_perform()

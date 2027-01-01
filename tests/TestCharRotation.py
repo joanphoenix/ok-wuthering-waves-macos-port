@@ -1,0 +1,46 @@
+import unittest
+from unittest.mock import MagicMock, patch
+
+from src.char.Lucilla import Lucilla
+from src.char.Suisui import Suisui
+
+
+class TestCharRotation(unittest.TestCase):
+    def test_suisui_tries_liberation_before_leaving_after_e(self):
+        suisui = Suisui.__new__(Suisui)
+        suisui.task = MagicMock()
+        suisui.should_heavy = False
+        suisui.has_intro = False
+        suisui.time_elapsed_accounting_for_freeze = lambda start: 0
+        suisui.forte3_available = lambda: False
+        suisui.forte2_available = lambda: False
+        suisui.cycle_start = MagicMock()
+        suisui.try_e = lambda: True
+        suisui.click_liberation = MagicMock()
+        suisui.perform_forte3_rotation()
+        suisui.click_liberation.assert_called_once_with(wait_if_cd_ready=0)
+
+    def test_lucilla_casts_liberation_filled_by_the_last_charge(self):
+        lucilla = Lucilla.__new__(Lucilla)
+        lucilla.task = MagicMock()
+        lucilla.sleep = MagicMock()
+        clock = [0.0]
+
+        def charge():
+            clock[0] = Lucilla.CHARGE_TIME_OUT + 1
+            lucilla.liberation_available = lambda: True
+
+        lucilla.liberation_available = lambda: False
+        lucilla.energy_full = lambda: False
+        lucilla.task.get_cd.return_value = 0
+        lucilla.charge_once = charge
+        lucilla.echo_available = lambda: False
+        lucilla.perform_liberation = MagicMock()
+        lucilla.switch_next_char = MagicMock()
+        with patch('src.char.Lucilla.time.time', lambda: clock[0]):
+            self.assertTrue(lucilla.perform_combat())
+        lucilla.perform_liberation.assert_called_once()
+
+
+if __name__ == '__main__':
+    unittest.main()
