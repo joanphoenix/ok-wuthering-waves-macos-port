@@ -1,7 +1,7 @@
 import time
 
 from src.Labels import Labels
-from src.char.BaseChar import BaseChar
+from src.char.BaseChar import BaseChar, SwitchPriority
 
 
 class Qingxiao(BaseChar):
@@ -12,6 +12,14 @@ class Qingxiao(BaseChar):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.must_cast_lib_this_turn = False
+
+    def get_switch_priority(self, current_char=None, has_intro=False, target_low_con=False):
+        # Without both buffs she leaves at once, so let the teammate whose buff is missing take the Intro.
+        # The current character's buff starts with this switch, so only the third one is checked.
+        if has_intro and any(char and char is not self and char is not current_char and not char.has_buff()
+                             for char in self.task.chars):
+            return SwitchPriority.NO
+        return super().get_switch_priority(current_char, has_intro, target_low_con)
 
     def do_perform(self):
         self.must_cast_lib_this_turn = self.has_all_buff() and self.has_intro
@@ -33,6 +41,7 @@ class Qingxiao(BaseChar):
                             # h2 多段命中的后半段会把 R 能量打满;等 R 图标亮(上限 1.5s)再开大
                             self.task.wait_until(lambda: self.liberation_available(), time_out=1.5)
                         self.click_liberation()
+                        self.click_echo(time_out=0)  # her rotation ends Liberation > Echo > Outro
                         broke_on_h2 = True
                         break
                 elif self.cast_enhanced_resonance():

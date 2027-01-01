@@ -1418,6 +1418,9 @@ class TestChar(TaskTestCase):
                     return Labels.qingxiao_h2
                 return False
 
+            def click_echo(self, **kwargs):
+                self.actions.append('echo')
+
             def f_break(self):
                 self.actions.append('f_break')
 
@@ -1429,7 +1432,7 @@ class TestChar(TaskTestCase):
         qingxiao.do_perform()
 
         self.assertTrue(qingxiao.must_cast_lib_this_turn)
-        self.assertEqual(qingxiao.actions, ['heavy_h2', 'f_break', 'liberation', 'switch'])
+        self.assertEqual(qingxiao.actions, ['heavy_h2', 'f_break', 'liberation', 'echo', 'switch'])
 
     def test_qingxiao_short_rotation_uses_e_then_switches(self):
         class TrackingQingxiao(Qingxiao):

@@ -2,8 +2,10 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from src.char.Anna import Anna
+from src.char.BaseChar import SwitchPriority
 from src.char.Lucilla import Lucilla
 from src.char.Mornye import Mornye
+from src.char.Qingxiao import Qingxiao
 from src.char.Suisui import Suisui
 
 
@@ -65,6 +67,17 @@ class TestCharRotation(unittest.TestCase):
         mornye.sleep = MagicMock()
         mornye.on_air_actions()
         mornye.click_liberation.assert_called_once_with(wait_if_cd_ready=0)
+
+    def test_qingxiao_leaves_the_intro_to_a_teammate_whose_buff_is_missing(self):
+        qingxiao = Qingxiao.__new__(Qingxiao)
+        current, third = MagicMock(), MagicMock()
+        qingxiao.task = MagicMock(chars=[current, third, qingxiao])
+        third.has_buff.return_value = False
+        self.assertEqual(SwitchPriority.NO, qingxiao.get_switch_priority(current, has_intro=True))
+        third.has_buff.return_value = True
+        current.has_buff.return_value = False  # its Outro buff starts with this switch
+        with patch('src.char.BaseChar.BaseChar.get_switch_priority', return_value=SwitchPriority.NORMAL):
+            self.assertEqual(SwitchPriority.NORMAL, qingxiao.get_switch_priority(current, has_intro=True))
 
 
 if __name__ == '__main__':
