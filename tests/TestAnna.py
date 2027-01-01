@@ -76,8 +76,9 @@ class TestAnnaRotation(unittest.TestCase):
                          [call(anna.pyre_ready, time_out=7), call(anna.eclipse_ready, time_out=6)])
         self.assertEqual(anna.send_resonance_key.call_count, 3)
         anna.click_resonance.assert_called_once()
-        self.assertEqual(self.actions.mock_calls[-2:], [
-            call.continues_normal_attack(4, until_con_full=True), call.switch_next_char()])
+        self.assertEqual(self.actions.mock_calls[-3:], [
+            call.continues_normal_attack(4, until_con_full=True),
+            call.click_liberation(wait_if_cd_ready=0, click_f=False), call.switch_next_char()])
 
     def test_ready_finisher_skips_builders_and_retries_missed_input(self):
         anna = self.anna

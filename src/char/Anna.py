@@ -73,4 +73,5 @@ class Anna(BaseChar):
             if not self.is_con_full():
                 # Allow a final chain if Eclipse left the ring just short.
                 self.continues_normal_attack(4, until_con_full=True)
+        self.click_liberation(wait_if_cd_ready=0, click_f=False)  # it may have filled on field
         self.switch_next_char()

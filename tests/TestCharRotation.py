@@ -1,6 +1,7 @@
 import unittest
 from unittest.mock import MagicMock, patch
 
+from src.char.Anna import Anna
 from src.char.Lucilla import Lucilla
 from src.char.Suisui import Suisui
 
@@ -40,6 +41,17 @@ class TestCharRotation(unittest.TestCase):
         with patch('src.char.Lucilla.time.time', lambda: clock[0]):
             self.assertTrue(lucilla.perform_combat())
         lucilla.perform_liberation.assert_called_once()
+
+    def test_anna_rechecks_liberation_before_leaving(self):
+        anna = Anna.__new__(Anna)
+        anna.has_intro = False
+        anna.click_echo = MagicMock()
+        anna.enter_phantom = lambda: False
+        calls = MagicMock()
+        anna.click_liberation = calls.liberation
+        anna.switch_next_char = calls.switch
+        anna.do_perform()
+        self.assertEqual(['liberation', 'liberation', 'switch'], [c[0] for c in calls.mock_calls])
 
 
 if __name__ == '__main__':
