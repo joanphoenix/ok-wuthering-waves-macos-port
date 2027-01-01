@@ -282,6 +282,18 @@ class TestWaitLogin(unittest.TestCase):
                 task.click_relative.assert_called_once_with(0.503, 0.926, hcenter=True, vcenter=True, after_sleep=3)
                 task.back.assert_not_called()
 
+    def test_tap_to_land_prompt_at_the_bottom_of_a_16_10_screen(self):
+        task = self.switch_screen('unused')
+        task.frames = [[Box(1330, 1800, 364, 40, name='Tap to land in Solaris-3')]]
+        task.executor = SimpleNamespace(method=SimpleNamespace(width=3024, height=1898),
+                                        device_manager=SimpleNamespace(supported_ratio=16 / 9))
+        task.out_of_ratio = lambda: True
+        task.width = task.screen_width = 3024
+        task.height = task.screen_height = 1898
+        task.box_of_screen_scaled = BaseWWTask.box_of_screen_scaled.__get__(task)
+        self.assertFalse(task.wait_login())
+        task.click_relative.assert_called_once()
+
     def test_login_timeout_only_queues_exit_for_exit_after_task(self):
         for exit_after in (True, False):
             with self.subTest(exit_after=exit_after):
