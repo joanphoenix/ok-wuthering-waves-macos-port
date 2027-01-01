@@ -4,7 +4,7 @@ A macOS (Apple Silicon) port of [ok-wuthering-waves](https://github.com/ok-oldki
 
 | Version | |
 | --- | --- |
-| Upstream release | [v4.0.5](https://github.com/ok-oldking/ok-wuthering-waves/releases/tag/v4.0.5) |
+| Upstream release | [v4.0.6](https://github.com/ok-oldking/ok-wuthering-waves/releases/tag/v4.0.6) |
 | Vendored engine | **ok-script 3.0.39**, plus the macOS changes in [ok-script/MACOS_PATCHES.md](ok-script/MACOS_PATCHES.md) |
 | Recorded in | [`.github/upstream.json`](.github/upstream.json), which the sync tooling keeps up to date |
 
@@ -74,7 +74,13 @@ A task being in the list does not mean every task and character rotation has bee
 
 ### 1. Install Git and Python 3.12
 
+<<<<<<< ours
 With [Homebrew](https://docs.brew.sh/Installation):
+=======
+Apple 芯片的 Mac 有实验性支持，仅限国际服客户端。发布页的“Mac（Apple 芯片，实验性）”一节会列出该版本的 DMG，没有这一节的版本不含 Mac 安装包。要求和用法见 [Mac 说明](https://github.com/ok-oldking/ok-wuthering-waves/blob/master/docs/development/mac-foreground.md)。
+
+如果 GitHub 下载较慢，可以从 [百度网盘](https://pan.baidu.com/s/1-Hi0nBcLW9dZvg3zSpENng?pwd=vjg2)（提取码 `vjg2`）或 [夸克网盘](https://pan.quark.cn/s/1315d900b582) 免费下载 ok-ww。
+>>>>>>> theirs
 
 ```bash
 brew install git python@3.12
