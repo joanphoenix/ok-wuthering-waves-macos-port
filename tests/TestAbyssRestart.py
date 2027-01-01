@@ -306,6 +306,7 @@ class TestAbyssRestart(unittest.TestCase):
         task._choose_switch_target = Mock(return_value=target)
         task.update_lib_portrait_icon = Mock()
         task.check_combat = Mock()
+        task.find_one = Mock(return_value=None)  # no revive dialog over the hidden HUD
         task.next_frame = Mock()
         task.sleep = Mock()
         task.log_debug = Mock()
