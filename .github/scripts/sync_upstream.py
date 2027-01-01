@@ -41,7 +41,7 @@ VERSION_FILES = (
     "run_macos.sh",
     "ok-script/setup.py",
     # Also makes the in-app updater reinstall dependencies after an ok-script update.
-    "requirements-macos.txt",
+    "requirements-macos-port.txt",
 )
 # sdist packaging metadata that is not part of the vendored source tree.
 SDIST_EXCLUDES = ("PKG-INFO", "ok_script.egg-info")
