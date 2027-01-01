@@ -3,6 +3,7 @@ from unittest.mock import MagicMock, patch
 
 from src.char.Anna import Anna
 from src.char.Lucilla import Lucilla
+from src.char.Mornye import Mornye
 from src.char.Suisui import Suisui
 
 
@@ -52,6 +53,18 @@ class TestCharRotation(unittest.TestCase):
         anna.switch_next_char = calls.switch
         anna.do_perform()
         self.assertEqual(['liberation', 'liberation', 'switch'], [c[0] for c in calls.mock_calls])
+
+    def test_mornye_does_not_press_liberation_blind_while_airborne(self):
+        mornye = Mornye.__new__(Mornye)
+        mornye.logger = MagicMock()
+        mornye.on_air = MagicMock(side_effect=[True, False, False])
+        mornye.detect_elbow_strike = lambda: False
+        mornye.click_liberation = MagicMock()
+        mornye.click_resonance = MagicMock()
+        mornye.click = MagicMock()
+        mornye.sleep = MagicMock()
+        mornye.on_air_actions()
+        mornye.click_liberation.assert_called_once_with(wait_if_cd_ready=0)
 
 
 if __name__ == '__main__':
