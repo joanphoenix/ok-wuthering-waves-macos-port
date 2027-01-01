@@ -24,6 +24,22 @@ class TestCharRotation(unittest.TestCase):
         suisui.perform_forte3_rotation()
         suisui.click_liberation.assert_called_once_with(wait_if_cd_ready=0)
 
+    def test_suisui_uses_the_special_e_during_an_intro_visit_and_liberation_on_timeout(self):
+        suisui = Suisui.__new__(Suisui)
+        suisui.task = MagicMock()
+        suisui.logger = MagicMock()
+        suisui.should_heavy = False
+        suisui.has_intro = True
+        suisui.time_elapsed_accounting_for_freeze = MagicMock(side_effect=[0, 0, Suisui.FORTE_TIMEOUT + 1])
+        suisui.forte3_available = lambda: False
+        suisui.forte2_available = lambda: False
+        suisui.cycle_start = suisui.click = suisui.cycle_sleep = MagicMock()
+        suisui.try_e = MagicMock(return_value=True)
+        suisui.click_liberation = MagicMock()
+        suisui.perform_forte3_rotation()
+        self.assertEqual(2, suisui.try_e.call_count)
+        suisui.click_liberation.assert_called_once_with(wait_if_cd_ready=0)
+
     def test_lucilla_casts_liberation_filled_by_the_last_charge(self):
         lucilla = Lucilla.__new__(Lucilla)
         lucilla.task = MagicMock()
