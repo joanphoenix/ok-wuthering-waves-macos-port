@@ -2,6 +2,7 @@ import time
 
 from src.Labels import Labels
 from src.char.BaseChar import BaseChar, SwitchPriority
+from src.char.qingxiao_team import SUPPORT_TIMEOUT, is_qingxiao_team, team_priority
 
 
 class Denia(BaseChar):
@@ -24,10 +25,15 @@ class Denia(BaseChar):
         duration = 1.2
         if self.lib_1_casted:
             duration = 4.4
+        # In the Qingxiao team she stays until her Outro is ready, so Liberation has time to charge.
+        team = is_qingxiao_team(self.task)
+        if team:
+            duration = max(duration, SUPPORT_TIMEOUT)
         start = time.time()
         while self.time_elapsed_accounting_for_freeze(start) < duration:
             self.cycle_start()
-            if self.time_elapsed_accounting_for_freeze(self.lib_2) < 10 and self.is_con_full():
+            if ((self.time_elapsed_accounting_for_freeze(self.lib_2) < 10
+                    or team and not self.liberation_available()) and self.is_con_full()):
                 return self.switch_next_char()
             if self.click_resonance()[0]:
                 pass
@@ -38,6 +44,8 @@ class Denia(BaseChar):
                         self.lib_2 = time.time()
                         self.lib_1_casted = False
                         self.click_echo(time_out=0)
+                        if team:
+                            continue
                         return self.switch_next_char()
                     else:
                         self.lib_1_casted = True
@@ -49,6 +57,8 @@ class Denia(BaseChar):
                         # self.click_resonance()
                         # self.click(after_sleep=0.1)
                         self.continues_normal_attack(1.9)
+                        if team:
+                            continue
                         return self.switch_next_char()
                 pass
             else:
@@ -63,6 +73,8 @@ class Denia(BaseChar):
     #     else:
     #         return [False]
     def get_switch_priority(self, current_char=None, has_intro=False, target_low_con=False):
+        if (priority := team_priority(self, current_char)) is not None:
+            return priority
         if has_intro:
             from src.char.Aemeath import Aemeath
             from src.char.Qingxiao import Qingxiao

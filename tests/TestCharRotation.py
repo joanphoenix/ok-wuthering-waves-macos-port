@@ -3,6 +3,7 @@ from unittest.mock import MagicMock, patch
 
 from src.char.Anna import Anna
 from src.char.BaseChar import SwitchPriority
+from src.char.Denia import Denia
 from src.char.Lucilla import Lucilla
 from src.char.Mornye import Mornye
 from src.char.Qingxiao import Qingxiao
@@ -113,6 +114,38 @@ class TestCharRotation(unittest.TestCase):
             self.assertEqual(SwitchPriority.NORMAL, qingxiao.get_switch_priority(has_intro=True))
             elapsed[0] = Qingxiao.SHORT_VISIT_LOCKOUT + 1
             self.assertEqual(SwitchPriority.NORMAL, qingxiao.get_switch_priority(has_intro=False))
+
+    def test_qingxiao_team_switches_mornye_denia_qingxiao(self):
+        task = MagicMock()
+        team = [Mornye.__new__(Mornye), Denia.__new__(Denia), Qingxiao.__new__(Qingxiao)]
+        task.chars = team
+        for char in team:
+            char.task = task
+        for current, expected in zip(team, team[1:] + team[:1]):
+            for has_intro in (False, True):
+                chosen = [char for char in team if char is not current
+                          and char.get_switch_priority(current, has_intro=has_intro) > SwitchPriority.NO]
+                self.assertEqual([expected], chosen)
+
+    def test_denia_stays_for_her_outro_only_in_the_qingxiao_team(self):
+        for team in (False, True):
+            denia = Denia.__new__(Denia)
+            denia.task = MagicMock(chars=[denia] + ([Mornye.__new__(Mornye), Qingxiao.__new__(Qingxiao)]
+                                                    if team else []))
+            denia.has_intro = denia.lib_1_casted = False
+            denia.lib_2 = -1
+            clock = [0.0]
+            denia.time_elapsed_accounting_for_freeze = lambda start: clock[0]
+            denia.cycle_start = MagicMock()
+            denia.cycle_sleep = lambda: clock.__setitem__(0, clock[0] + 1)
+            denia.click_resonance = lambda: (False,)
+            denia.liberation_available = lambda: False
+            denia.is_con_full = lambda: clock[0] >= 3
+            denia.click = MagicMock()
+            denia.switch_next_char = MagicMock()
+            denia.do_perform()
+            self.assertEqual(3 if team else 2, denia.click.call_count)
+            denia.switch_next_char.assert_called_once()
 
 
 if __name__ == '__main__':

@@ -1,5 +1,6 @@
 import time
 from src.char.BaseChar import BaseChar, SwitchPriority
+from src.char.qingxiao_team import SUPPORT_TIMEOUT, is_qingxiao_team, team_priority
 
 
 class Mornye(BaseChar):
@@ -13,7 +14,7 @@ class Mornye(BaseChar):
             self.continues_normal_attack(1.33)
         self.check_f_on_switch = True
         if not self.on_air():
-            if self.combo_limit():
+            if self.combo_limit() and not is_qingxiao_team(self.task):
                 self.logger.debug("perform quick actions")
                 if self.click_echo():
                     return self.switch_next_char()
@@ -28,6 +29,16 @@ class Mornye(BaseChar):
         if self.on_air():
             self.on_air_actions()
         self.switch_next_char()
+
+    def switch_next_char(self, *args, **kwargs):
+        if is_qingxiao_team(self.task):
+            start = time.time()
+            while not self.is_con_full() and self.time_elapsed_accounting_for_freeze(start) < SUPPORT_TIMEOUT:
+                if not self.click_resonance()[0]:
+                    self.click()
+                self.click_liberation(wait_if_cd_ready=0)
+                self.sleep(0.1)
+        return super().switch_next_char(*args, **kwargs)
 
     def on_air(self):
         return self.has_long_action2()
@@ -91,6 +102,8 @@ class Mornye(BaseChar):
         return self.time_elapsed_accounting_for_freeze(self.last_heavy) < 23
 
     def get_switch_priority(self, current_char=None, has_intro=False, target_low_con=False):
+        if (priority := team_priority(self, current_char)) is not None:
+            return priority
         if has_intro and current_char and current_char.char_name in {'char_aemeath', 'char_qingxiao'}:
             return SwitchPriority.MUST
         from src.char.Linnai import Linnai
