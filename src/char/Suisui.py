@@ -46,8 +46,8 @@ class Suisui(BaseChar):
                     self.click(after_sleep=0.1)
                 break
             self.cycle_start()
-            if not self.has_intro:
-                if self.try_e():
+            if self.try_e():
+                if not self.has_intro:  # with an Intro, keep building towards the forte
                     self.task.next_frame()
                     self.click_liberation(wait_if_cd_ready=0)  # don't leave a ready Liberation unused
                     # do_perform switches once after this returns; switching here too
@@ -57,6 +57,7 @@ class Suisui(BaseChar):
             self.cycle_sleep(self.ATTACK_INTERVAL)
         else:
             self.logger.warning('Suisui forte3 detection timed out')
+            self.click_liberation(wait_if_cd_ready=0)
             return
 
         liberation_clicked = False

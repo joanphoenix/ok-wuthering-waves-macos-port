@@ -7,6 +7,7 @@ from src.char.Lucilla import Lucilla
 from src.char.Mornye import Mornye
 from src.char.Qingxiao import Qingxiao
 from src.char.Suisui import Suisui
+from src.char.YangYangSp import YangYangSp
 
 
 class TestCharRotation(unittest.TestCase):
@@ -22,6 +23,22 @@ class TestCharRotation(unittest.TestCase):
         suisui.try_e = lambda: True
         suisui.click_liberation = MagicMock()
         suisui.perform_forte3_rotation()
+        suisui.click_liberation.assert_called_once_with(wait_if_cd_ready=0)
+
+    def test_suisui_uses_the_special_e_during_an_intro_visit_and_liberation_on_timeout(self):
+        suisui = Suisui.__new__(Suisui)
+        suisui.task = MagicMock()
+        suisui.logger = MagicMock()
+        suisui.should_heavy = False
+        suisui.has_intro = True
+        suisui.time_elapsed_accounting_for_freeze = MagicMock(side_effect=[0, 0, Suisui.FORTE_TIMEOUT + 1])
+        suisui.forte3_available = lambda: False
+        suisui.forte2_available = lambda: False
+        suisui.cycle_start = suisui.click = suisui.cycle_sleep = MagicMock()
+        suisui.try_e = MagicMock(return_value=True)
+        suisui.click_liberation = MagicMock()
+        suisui.perform_forte3_rotation()
+        self.assertEqual(2, suisui.try_e.call_count)
         suisui.click_liberation.assert_called_once_with(wait_if_cd_ready=0)
 
     def test_lucilla_casts_liberation_filled_by_the_last_charge(self):
@@ -78,6 +95,12 @@ class TestCharRotation(unittest.TestCase):
         current.has_buff.return_value = False  # its Outro buff starts with this switch
         with patch('src.char.BaseChar.BaseChar.get_switch_priority', return_value=SwitchPriority.NORMAL):
             self.assertEqual(SwitchPriority.NORMAL, qingxiao.get_switch_priority(current, has_intro=True))
+
+    def test_yangyang_e_needs_a_lit_icon_not_just_no_cooldown(self):
+        yangyang = YangYangSp.__new__(YangYangSp)
+        yangyang.available = MagicMock(return_value=None)
+        self.assertFalse(yangyang.resonance_available())
+        yangyang.available.assert_called_once_with('resonance')
 
 
 if __name__ == '__main__':
