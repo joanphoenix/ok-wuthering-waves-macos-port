@@ -33,7 +33,7 @@ Upstream mainly targets Windows. This fork keeps upstream's tasks and game logic
 - **Capture:** ScreenCaptureKit on macOS 14 and later, with CoreGraphics (Quartz) window capture as the fallback, instead of Windows Graphics Capture and BitBlt.
 - **Input:** keyboard and mouse input sent as Quartz events, instead of Win32 messages.
 - **Game discovery:** finds the native `Wuthering Waves.app` and its `Client-Mac-Shipping` process.
-- **Echo detection:** uses ONNX Runtime (CoreML when available, otherwise CPU). Upstream's Windows setup uses OpenVINO.
+- **Echo detection:** uses ONNX Runtime (CoreML when available, otherwise CPU). Upstream's Windows setup uses OpenVINO, which the port uses only for text reading (OCR).
 - **Screen shapes:** besides 16:9, accepts 16:10 and other MacBook display ratios for most tasks.
 - **Launcher:** `run_macos.sh` sets up a Python 3.12 virtual environment and installs [requirements-macos-port.txt](requirements-macos-port.txt). Upstream's `requirements.txt` is the Windows lock file and does not install on a Mac.
 - **Single instance:** opening the tool a second time leaves the running copy alone. Upstream on Windows replaces it.

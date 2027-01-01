@@ -240,7 +240,7 @@ config = {
         'lib': 'onnxocr',
         'auto_simplify': True,
         'params': {
-            'use_openvino': sys.platform == 'win32',
+            'use_openvino': sys.platform in ('win32', 'darwin'),  # macOS: faster, steadier OCR than CPU ONNX
             'use_npu': sys.platform == 'win32',
         }
     },
