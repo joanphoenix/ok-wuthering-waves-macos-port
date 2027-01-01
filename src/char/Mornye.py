@@ -44,7 +44,7 @@ class Mornye(BaseChar):
                 self.logger.debug("Detected an elbow strike, attempting to reset.")
                 self.task.wait_until(lambda: not self.detect_elbow_strike(),
                                      post_action=lambda: self.continues_right_click(0.05), time_out=1.5)
-            self.click_liberation()
+            self.click_liberation(wait_if_cd_ready=0)  # no blind R press while the bar is not charged
             if self.on_air() and self.is_mouse_forte_full():
                 self.logger.debug("mouse forte full, heavy attack")
                 if self.heavy_click_forte(
