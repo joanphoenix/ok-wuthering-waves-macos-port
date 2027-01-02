@@ -1,6 +1,7 @@
 import time
 
 from src.char.BaseChar import BaseChar, SwitchPriority
+from src.char.team_order import team_priority
 
 
 class Luhesi(BaseChar):
@@ -22,6 +23,8 @@ class Luhesi(BaseChar):
         return self.available('luhesi_lib', check_cd=False) and not self.has_cd('liberation')
 
     def get_switch_priority(self, current_char=None, has_intro=False, target_low_con=False):
+        if (priority := team_priority(self, current_char)) is not None:
+            return priority
         if time.time() - self.last_intro > 24 and has_intro:
             return SwitchPriority.MUST
         return super().get_switch_priority(current_char, has_intro, target_low_con)

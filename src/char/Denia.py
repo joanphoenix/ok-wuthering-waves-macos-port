@@ -2,7 +2,7 @@ import time
 
 from src.Labels import Labels
 from src.char.BaseChar import BaseChar, SwitchPriority
-from src.char.team_order import FILL_TIMEOUT, QINGXIAO_TEAM, is_team, team_priority
+from src.char.team_order import FILL_TIMEOUT, is_mornye_denia_team, team_priority
 
 
 class Denia(BaseChar):
@@ -25,8 +25,8 @@ class Denia(BaseChar):
         duration = 1.2
         if self.lib_1_casted:
             duration = 4.4
-        # In the Qingxiao team she stays until her Outro is ready, so Liberation has time to charge.
-        team = is_team(self.task, QINGXIAO_TEAM)
+        # In an ordered team with Mornye she stays until her Outro is ready, so Liberation has time to charge.
+        team = is_mornye_denia_team(self.task)
         if team:
             duration = max(duration, FILL_TIMEOUT)
         start = time.time()

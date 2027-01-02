@@ -9,6 +9,7 @@ from src.char.BaseChar import SwitchPriority
 from src.char.Denia import Denia
 from src.char.Iuno import Iuno
 from src.char.Lucilla import Lucilla
+from src.char.Luhesi import Luhesi
 from src.char.Mornye import Mornye
 from src.char.Qingxiao import Qingxiao
 from src.char.ShoreKeeper import ShoreKeeper
@@ -224,6 +225,16 @@ class TestCharRotation(unittest.TestCase):
             with patch('src.char.BaseChar.BaseChar.switch_next_char'):
                 char.switch_next_char()
             self.assertTrue(char.click_liberation.called)
+
+    def test_luhesi_team_switches_mornye_denia_luhesi(self):
+        team = [Mornye.__new__(Mornye), Denia.__new__(Denia), Luhesi.__new__(Luhesi)]
+        task = MagicMock(chars=team)
+        for char in team:
+            char.task = task
+        for current, expected in zip(team, team[1:] + team[:1]):
+            chosen = [char for char in team if char is not current
+                      and char.get_switch_priority(current, has_intro=False) > SwitchPriority.NO]
+            self.assertEqual([expected], chosen)
 
 
 if __name__ == '__main__':
