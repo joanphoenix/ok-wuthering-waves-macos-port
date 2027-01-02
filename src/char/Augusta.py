@@ -1,6 +1,7 @@
 import time
 
 from src.char.BaseChar import BaseChar
+from src.char.team_order import AUGUSTA_TEAM, fill_concerto, is_team, team_priority
 
 """ 
     几个长派生帧动作的切人时间阈值,改小可以减少站场时间
@@ -49,7 +50,8 @@ class Augusta(BaseChar):
                         if self.perform_majesty():
                             self.send_echo_key()
                         return self.switch_next_char()
-            if self.liberation_available():
+            # In her team, keep Liberation for the turn that arrives with the supports' Intro.
+            if (self.has_intro or not is_team(self.task, AUGUSTA_TEAM)) and self.liberation_available():
                 self.logger.debug('Augusta performs single liberation')
                 if self.task.wait_until(lambda: not self.liberation_available(), post_action=self.send_liberation_key,
                                         time_out=2):
@@ -109,6 +111,16 @@ class Augusta(BaseChar):
         for i, char in enumerate(self.task.chars):
             if isinstance(char, ShoreKeeper):
                 return char.auto_dodge(condition=self.flying)
+
+    def switch_next_char(self, *args, **kwargs):
+        if is_team(self.task, AUGUSTA_TEAM):
+            fill_concerto(self, liberation=False)
+        return super().switch_next_char(*args, **kwargs)
+
+    def get_switch_priority(self, current_char=None, has_intro=False, target_low_con=False):
+        if (priority := team_priority(self, current_char)) is not None:
+            return priority
+        return super().get_switch_priority(current_char, has_intro, target_low_con)
 
     def on_combat_end(self, chars):
         next_char = str((self.index + 1) % len(chars) + 1)

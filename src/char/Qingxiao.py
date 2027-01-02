@@ -2,7 +2,7 @@ import time
 
 from src.Labels import Labels
 from src.char.BaseChar import BaseChar, SwitchPriority
-from src.char.qingxiao_team import team_priority
+from src.char.team_order import team_priority
 
 
 class Qingxiao(BaseChar):

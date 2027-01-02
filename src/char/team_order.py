@@ -1,0 +1,35 @@
+"""Fixed switch order for teams whose supports hand their Outro buff to one main DPS."""
+import time
+
+from src.char.BaseChar import SwitchPriority
+
+QINGXIAO_TEAM = ('Mornye', 'Denia', 'Qingxiao')
+AUGUSTA_TEAM = ('ShoreKeeper', 'Iuno', 'Augusta')
+# Longest a character keeps attacking to fill concerto before leaving anyway.
+FILL_TIMEOUT = 12
+
+
+def is_team(task, order):
+    return {type(char).__name__ for char in getattr(task, 'chars', []) if char} == set(order)
+
+
+def team_priority(char, current_char):
+    """Return the switch priority inside an ordered team, or None to use the usual rules."""
+    if current_char is None or current_char is char:
+        return None
+    order = next((order for order in (QINGXIAO_TEAM, AUGUSTA_TEAM) if is_team(char.task, order)), None)
+    if order is None or any(getattr(teammate, 'is_down', False) is True for teammate in char.task.chars if teammate):
+        return None
+    next_name = order[(order.index(type(current_char).__name__) + 1) % len(order)]
+    return SwitchPriority.NORMAL if type(char).__name__ == next_name else SwitchPriority.NO
+
+
+def fill_concerto(char, liberation=True):
+    """Keep attacking until the Outro is ready, for at most FILL_TIMEOUT seconds."""
+    start = time.time()
+    while not char.is_con_full() and char.time_elapsed_accounting_for_freeze(start) < FILL_TIMEOUT:
+        if not char.click_resonance()[0]:
+            char.click()
+        if liberation:
+            char.click_liberation(wait_if_cd_ready=0)
+        char.sleep(0.1)

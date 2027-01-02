@@ -2,7 +2,7 @@ import time
 
 from src.Labels import Labels
 from src.char.BaseChar import BaseChar, SwitchPriority
-from src.char.qingxiao_team import SUPPORT_TIMEOUT, is_qingxiao_team, team_priority
+from src.char.team_order import FILL_TIMEOUT, QINGXIAO_TEAM, is_team, team_priority
 
 
 class Denia(BaseChar):
@@ -26,9 +26,9 @@ class Denia(BaseChar):
         if self.lib_1_casted:
             duration = 4.4
         # In the Qingxiao team she stays until her Outro is ready, so Liberation has time to charge.
-        team = is_qingxiao_team(self.task)
+        team = is_team(self.task, QINGXIAO_TEAM)
         if team:
-            duration = max(duration, SUPPORT_TIMEOUT)
+            duration = max(duration, FILL_TIMEOUT)
         start = time.time()
         while self.time_elapsed_accounting_for_freeze(start) < duration:
             self.cycle_start()

@@ -1,6 +1,7 @@
 import time
 
 from src.char.BaseChar import BaseChar, SwitchPriority
+from src.char.team_order import AUGUSTA_TEAM, fill_concerto, is_team, team_priority
 
 
 class ShoreKeeper(BaseChar):
@@ -12,6 +13,8 @@ class ShoreKeeper(BaseChar):
         self.check_f_on_switch = True
 
     def get_switch_priority(self, current_char=None, has_intro=False, target_low_con=False):
+        if (priority := team_priority(self, current_char)) is not None:
+            return priority
         self.decide_teammate()
         current_name = current_char.char_name if current_char else None
         if self.attribute == 2 and has_intro and current_name in {'Augusta', 'char_augusta'}:
@@ -49,6 +52,8 @@ class ShoreKeeper(BaseChar):
         self.switch_next_char()
 
     def switch_next_char(self, *args, **kwargs):
+        if is_team(self.task, AUGUSTA_TEAM):
+            fill_concerto(self)
         if self.is_con_full():
             self.outrotime = time.time()
             self.dodge_count = 5
