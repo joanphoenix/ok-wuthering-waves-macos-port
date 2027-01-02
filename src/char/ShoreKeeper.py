@@ -1,7 +1,7 @@
 import time
 
 from src.char.BaseChar import BaseChar, SwitchPriority
-from src.char.team_order import AUGUSTA_TEAM, fill_concerto, is_team, team_priority
+from src.char.team_order import AUGUSTA_TEAM, PHROLOVA_TEAM, fill_concerto, is_team, team_priority
 
 
 class ShoreKeeper(BaseChar):
@@ -52,7 +52,7 @@ class ShoreKeeper(BaseChar):
         self.switch_next_char()
 
     def switch_next_char(self, *args, **kwargs):
-        if is_team(self.task, AUGUSTA_TEAM):
+        if is_team(self.task, AUGUSTA_TEAM) or is_team(self.task, PHROLOVA_TEAM):
             fill_concerto(self)
         if self.is_con_full():
             self.outrotime = time.time()
