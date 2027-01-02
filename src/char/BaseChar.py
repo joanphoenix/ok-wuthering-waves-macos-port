@@ -513,7 +513,7 @@ class BaseChar:
         """
         self._liberation_available = False
         # Lets the combat check tell a liberation cinematic from a finished fight.
-        self.task.last_liberation_press = time.time()
+        self.task.last_cinematic_start = time.time()
         self.task.send_key(self.get_liberation_key(), interval=interval, down_time=down_time, after_sleep=after_sleep)
 
     def record_resonance_use(self):

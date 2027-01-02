@@ -1,3 +1,4 @@
+import time
 import unittest
 from unittest.mock import MagicMock
 
@@ -69,6 +70,19 @@ class TestCinematicDuringRetarget(unittest.TestCase):
         task.target_visible = lambda: False
         task.in_team = lambda: (True, 0, 3)
         return task
+
+    def test_a_hidden_hud_counts_only_right_after_a_liberation_or_intro(self):
+        for started, expected in ((time.time(), True), (0, False)):
+            task = CombatCheck.__new__(CombatCheck)
+            task.last_cinematic_start = started
+            task._hud_hidden_in_retarget = False
+            task.is_browser = lambda: False
+            task.middle_click = lambda **kwargs: False
+            task.next_frame = lambda: None
+            task.target_visible = lambda: False
+            task.in_team = lambda: (False, -1, 1)
+            self.assertFalse(task._retarget(0.01, False))
+            self.assertEqual(expected, task._hud_hidden_in_retarget)
 
     def test_retarget_runs_again_after_the_hud_was_hidden(self):
         self.assertTrue(self.make_task([(False, True), (True, False)]).target_enemy(time_out=3))

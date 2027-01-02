@@ -1071,6 +1071,8 @@ class BaseCombatTask(CombatCheck):
                     current_time = time.time()
                     self.add_freeze_duration(current_time, switch_to.intro_motion_freeze_duration, -100)
                     current_char.last_outro_time = current_time
+                    # Some intros hide the HUD; the combat check waits for them.
+                    self.last_cinematic_start = current_time
                 break
             self.next_frame()
 
