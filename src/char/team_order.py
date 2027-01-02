@@ -8,6 +8,8 @@ LUHESI_TEAM = ('Mornye', 'Denia', 'Luhesi')
 AUGUSTA_TEAM = ('ShoreKeeper', 'Iuno', 'Augusta')
 GALBRENA_TEAM = ('ShoreKeeper', 'Lupa', 'Galbrena')
 CAMELLYA_TEAM = ('ShoreKeeper', 'Roccia', 'Camellya')
+# No fixed order here: Zani stays on field for her whole Liberation.
+ZANI_TEAM = ('ShoreKeeper', 'Phoebe', 'Zani')
 # No fixed order here: Phrolova keeps her own lockout after Liberation.
 PHROLOVA_TEAM = ('ShoreKeeper', 'Cantarella', 'Phrolova')
 # No fixed order here either: Jinhsi asks to come back when her Incarnation is pending.

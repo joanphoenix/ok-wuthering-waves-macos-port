@@ -21,6 +21,8 @@ from src.char.ShoreKeeper import ShoreKeeper
 from src.char.Suisui import Suisui
 from src.char.team_order import fill_concerto, jinhsi_supports_can_fill
 from src.char.YangYangSp import YangYangSp
+from src.char.Zani import Zani
+from src.char.Phoebe import Phoebe
 from src.char.Zhezhi import Zhezhi
 from src.Labels import Labels
 
@@ -283,6 +285,21 @@ class TestCharRotation(unittest.TestCase):
             char.click = char.sleep = char.click_liberation = MagicMock()
             fill_concerto(char)
             self.assertEqual(calls, char.click_resonance.call_count)
+
+    def test_zani_stays_until_her_second_liberation(self):
+        task = MagicMock(chars=[cls.__new__(cls) for cls in (ShoreKeeper, Phoebe, Zani)])
+        zani = task.chars[2]
+        zani.task = task
+        zani.in_liberation = True
+        zani.time_elapsed_accounting_for_freeze = lambda start: 0
+        zani.should_end_liberation = MagicMock(side_effect=[False, False, True])
+        zani.nightfall_combo = MagicMock()
+        zani.click_liber2 = MagicMock(side_effect=lambda: setattr(zani, 'in_liberation', False))
+        with patch('src.char.BaseChar.BaseChar.switch_next_char') as switch:
+            zani.switch_next_char()
+        self.assertEqual(2, zani.nightfall_combo.call_count)
+        zani.click_liber2.assert_called_once()
+        switch.assert_called_once()
 
     def test_phrolova_team_healers_fill_concerto_before_leaving(self):
         team = [ShoreKeeper.__new__(ShoreKeeper), Cantarella.__new__(Cantarella), Phrolova.__new__(Phrolova)]
