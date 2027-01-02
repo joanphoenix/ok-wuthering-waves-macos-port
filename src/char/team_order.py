@@ -8,6 +8,8 @@ LUHESI_TEAM = ('Mornye', 'Denia', 'Luhesi')
 AUGUSTA_TEAM = ('ShoreKeeper', 'Iuno', 'Augusta')
 # No fixed order here: Phrolova keeps her own lockout after Liberation.
 PHROLOVA_TEAM = ('ShoreKeeper', 'Cantarella', 'Phrolova')
+# No fixed order here either: Jinhsi asks to come back when her Incarnation is pending.
+JINHSI_TEAM = ('ShoreKeeper', 'Zhezhi', 'Jinhsi')
 # Longest a character keeps attacking to fill concerto before leaving anyway.
 FILL_TIMEOUT = 12
 
@@ -29,6 +31,14 @@ def team_priority(char, current_char):
         return None
     next_name = order[(order.index(type(current_char).__name__) + 1) % len(order)]
     return SwitchPriority.NORMAL if type(char).__name__ == next_name else SwitchPriority.NO
+
+
+def jinhsi_supports_can_fill(task):
+    """True in the Jinhsi team while she is not waiting to use her Incarnation."""
+    if not is_team(task, JINHSI_TEAM):
+        return False
+    jinhsi = next(char for char in task.chars if type(char).__name__ == 'Jinhsi')
+    return not (jinhsi.incarnation or jinhsi.incarnation_cd)
 
 
 def fill_concerto(char, liberation=True):

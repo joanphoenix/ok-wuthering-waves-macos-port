@@ -8,13 +8,16 @@ from src.char.Phrolova import Phrolova
 from src.char.BaseChar import SwitchPriority
 from src.char.Denia import Denia
 from src.char.Iuno import Iuno
+from src.char.Jinhsi import Jinhsi
 from src.char.Lucilla import Lucilla
 from src.char.Luhesi import Luhesi
 from src.char.Mornye import Mornye
 from src.char.Qingxiao import Qingxiao
 from src.char.ShoreKeeper import ShoreKeeper
 from src.char.Suisui import Suisui
+from src.char.team_order import jinhsi_supports_can_fill
 from src.char.YangYangSp import YangYangSp
+from src.char.Zhezhi import Zhezhi
 from src.Labels import Labels
 
 
@@ -235,6 +238,14 @@ class TestCharRotation(unittest.TestCase):
             chosen = [char for char in team if char is not current
                       and char.get_switch_priority(current, has_intro=False) > SwitchPriority.NO]
             self.assertEqual([expected], chosen)
+
+    def test_jinhsi_supports_fill_concerto_only_while_no_incarnation_is_pending(self):
+        jinhsi = Jinhsi.__new__(Jinhsi)
+        task = MagicMock(chars=[ShoreKeeper.__new__(ShoreKeeper), Zhezhi.__new__(Zhezhi), jinhsi])
+        jinhsi.incarnation = jinhsi.incarnation_cd = False
+        self.assertTrue(jinhsi_supports_can_fill(task))
+        jinhsi.incarnation = True
+        self.assertFalse(jinhsi_supports_can_fill(task))
 
 
 if __name__ == '__main__':
