@@ -1081,6 +1081,13 @@ class BaseCombatTask(CombatCheck):
             post_action(switch_to, has_intro)
         logger.info(f'switch_next_char end {(current_char.last_switch_time - start):.3f}s')
 
+    def was_hit(self):
+        """True while the active character's HP bar shows the red trail of damage just taken."""
+        if self.frame is None:
+            return False
+        bar = self.box_of_screen(0.422, 0.952, 0.573, 0.962, hcenter=True, name='hp_damage_trail')
+        return self.calculate_color_percentage(hp_damage_trail_color, bar) > 0.01
+
     def find_mouse_forte(self):
         return self.find_one('mouse_forte', horizontal_variance=0.025, vertical_variance=0.015, threshold=0.6,
                              frame_processor=binarize_for_matching)
@@ -1547,3 +1554,9 @@ def convert_cd(text):
             return float(match.group(0))
         else:
             return 1
+
+hp_damage_trail_color = {
+    'r': (156, 230),
+    'g': (21, 83),
+    'b': (29, 80)
+}
