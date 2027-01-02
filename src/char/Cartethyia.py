@@ -4,6 +4,9 @@ from src.char.BaseChar import BaseChar, SwitchPriority, forte_white_color
 
 
 class Cartethyia(BaseChar):
+    # Keep pressing this long for the animation; a short wait read her cinematic as the end of combat.
+    LIBERATION_WAIT = 0.6
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.is_cartethyia = True
@@ -67,7 +70,7 @@ class Cartethyia(BaseChar):
             self.check_combat()
             self.try_mid_air_attack()
             self.check_combat()
-            if self.click_liberation():
+            if self.click_liberation(wait_if_cd_ready=self.LIBERATION_WAIT):
                 self.is_cartethyia = False
                 self.last_res = -1
                 self.transform = True
@@ -195,7 +198,7 @@ class Cartethyia(BaseChar):
 
     def try_lib_big(self):
         if self.is_lib_big_available():
-            if self.click_liberation():
+            if self.click_liberation(wait_if_cd_ready=self.LIBERATION_WAIT):
                 self.is_cartethyia = True
                 self.click_resonance()
                 return True
