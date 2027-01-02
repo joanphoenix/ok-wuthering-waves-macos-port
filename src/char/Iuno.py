@@ -1,6 +1,7 @@
 import time
 
 from src.char.BaseChar import BaseChar, CharType, get_default_buff_time
+from src.char.team_order import AUGUSTA_TEAM, fill_concerto, is_team, team_priority
 
 
 class Iuno(BaseChar):
@@ -80,6 +81,16 @@ class Iuno(BaseChar):
                 last_action = "click"
                 self.click()
             self.sleep(0.1 - (time.time() - cycle_start))
+
+    def switch_next_char(self, *args, **kwargs):
+        if is_team(self.task, AUGUSTA_TEAM):
+            fill_concerto(self)
+        return super().switch_next_char(*args, **kwargs)
+
+    def get_switch_priority(self, current_char=None, has_intro=False, target_low_con=False):
+        if (priority := team_priority(self, current_char)) is not None:
+            return priority
+        return super().get_switch_priority(current_char, has_intro, target_low_con)
 
     def on_combat_end(self, chars):
         self.switch_other_char()

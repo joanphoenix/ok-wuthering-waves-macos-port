@@ -1,6 +1,6 @@
 import time
 from src.char.BaseChar import BaseChar, SwitchPriority
-from src.char.qingxiao_team import SUPPORT_TIMEOUT, is_qingxiao_team, team_priority
+from src.char.team_order import QINGXIAO_TEAM, fill_concerto, is_team, team_priority
 
 
 class Mornye(BaseChar):
@@ -14,7 +14,7 @@ class Mornye(BaseChar):
             self.continues_normal_attack(1.33)
         self.check_f_on_switch = True
         if not self.on_air():
-            if self.combo_limit() and not is_qingxiao_team(self.task):
+            if self.combo_limit() and not is_team(self.task, QINGXIAO_TEAM):
                 self.logger.debug("perform quick actions")
                 if self.click_echo():
                     return self.switch_next_char()
@@ -33,13 +33,8 @@ class Mornye(BaseChar):
     def switch_next_char(self, *args, **kwargs):
         from src.char.Linnai import Linnai
         # Her Outro goes to the next character in these teams, so leave only once it is ready.
-        if is_qingxiao_team(self.task) or self.task.has_char(Linnai):
-            start = time.time()
-            while not self.is_con_full() and self.time_elapsed_accounting_for_freeze(start) < SUPPORT_TIMEOUT:
-                if not self.click_resonance()[0]:
-                    self.click()
-                self.click_liberation(wait_if_cd_ready=0)
-                self.sleep(0.1)
+        if is_team(self.task, QINGXIAO_TEAM) or self.task.has_char(Linnai):
+            fill_concerto(self)
         return super().switch_next_char(*args, **kwargs)
 
     def on_air(self):

@@ -2,11 +2,14 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from src.char.Anna import Anna
+from src.char.Augusta import Augusta
 from src.char.BaseChar import SwitchPriority
 from src.char.Denia import Denia
+from src.char.Iuno import Iuno
 from src.char.Lucilla import Lucilla
 from src.char.Mornye import Mornye
 from src.char.Qingxiao import Qingxiao
+from src.char.ShoreKeeper import ShoreKeeper
 from src.char.Suisui import Suisui
 from src.char.YangYangSp import YangYangSp
 from src.Labels import Labels
@@ -186,6 +189,26 @@ class TestCharRotation(unittest.TestCase):
         char.task.wait_until.side_effect = [False, True]
         char.task.in_team.side_effect = [(False,), (True,)]
         self.assertTrue(char.click_liberation(wait_if_cd_ready=1))
+
+    def test_augusta_team_switches_shorekeeper_iuno_augusta_and_fills_concerto(self):
+        task = MagicMock()
+        team = [ShoreKeeper.__new__(ShoreKeeper), Iuno.__new__(Iuno), Augusta.__new__(Augusta)]
+        task.chars = team
+        for char in team:
+            char.task = task
+        for current, expected in zip(team, team[1:] + team[:1]):
+            chosen = [char for char in team if char is not current
+                      and char.get_switch_priority(current, has_intro=True) > SwitchPriority.NO]
+            self.assertEqual([expected], chosen)
+        for char, liberation in zip(team, (True, True, False)):
+            char.is_con_full = MagicMock(side_effect=[False, True, True])
+            char.time_elapsed_accounting_for_freeze = lambda start: 0
+            char.click_resonance = lambda: (False,)
+            char.click = char.sleep = char.click_liberation = MagicMock()
+            char.click_liberation = MagicMock()
+            with patch('src.char.BaseChar.BaseChar.switch_next_char'):
+                char.switch_next_char()
+            self.assertEqual(liberation, char.click_liberation.called)
 
 
 if __name__ == '__main__':
