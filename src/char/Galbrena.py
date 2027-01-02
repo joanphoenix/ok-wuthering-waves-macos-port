@@ -1,9 +1,20 @@
 import time
 
 from src.char.BaseChar import BaseChar
+from src.char.team_order import GALBRENA_TEAM, fill_concerto, is_team, team_priority
 
 
 class Galbrena(BaseChar):
+
+    def get_switch_priority(self, current_char=None, has_intro=False, target_low_con=False):
+        if (priority := team_priority(self, current_char)) is not None:
+            return priority
+        return super().get_switch_priority(current_char, has_intro, target_low_con)
+
+    def switch_next_char(self, *args, **kwargs):
+        if is_team(self.task, GALBRENA_TEAM):
+            fill_concerto(self)
+        return super().switch_next_char(*args, **kwargs)
 
     def do_perform(self):
         if self.has_intro:

@@ -6,13 +6,17 @@ from src.char.Augusta import Augusta
 from src.char.Cantarella import Cantarella
 from src.char.Phrolova import Phrolova
 from src.char.BaseChar import SwitchPriority
+from src.char.Camellya import Camellya
 from src.char.Denia import Denia
+from src.char.Galbrena import Galbrena
 from src.char.Iuno import Iuno
 from src.char.Jinhsi import Jinhsi
 from src.char.Lucilla import Lucilla
+from src.char.Lupa import Lupa
 from src.char.Luhesi import Luhesi
 from src.char.Mornye import Mornye
 from src.char.Qingxiao import Qingxiao
+from src.char.Roccia import Roccia
 from src.char.ShoreKeeper import ShoreKeeper
 from src.char.Suisui import Suisui
 from src.char.team_order import jinhsi_supports_can_fill
@@ -215,6 +219,44 @@ class TestCharRotation(unittest.TestCase):
             with patch('src.char.BaseChar.BaseChar.switch_next_char'):
                 char.switch_next_char()
             self.assertEqual(liberation, char.click_liberation.called)
+
+    def test_galbrena_team_switches_shorekeeper_lupa_galbrena_and_fills_concerto(self):
+        team = [ShoreKeeper.__new__(ShoreKeeper), Lupa.__new__(Lupa), Galbrena.__new__(Galbrena)]
+        task = MagicMock(chars=team)
+        for char in team:
+            char.task = task
+        for current, expected in zip(team, team[1:] + team[:1]):
+            chosen = [char for char in team if char is not current
+                      and char.get_switch_priority(current, has_intro=True) > SwitchPriority.NO]
+            self.assertEqual([expected], chosen)
+        for char in team:
+            char.is_con_full = MagicMock(side_effect=[False, True, True])
+            char.time_elapsed_accounting_for_freeze = lambda start: 0
+            char.click_resonance = lambda: (False,)
+            char.click = char.sleep = MagicMock()
+            char.click_liberation = MagicMock()
+            with patch('src.char.BaseChar.BaseChar.switch_next_char'):
+                char.switch_next_char()
+            self.assertTrue(char.click_liberation.called)
+
+    def test_camellya_team_switches_shorekeeper_roccia_camellya_and_fills_concerto(self):
+        team = [ShoreKeeper.__new__(ShoreKeeper), Roccia.__new__(Roccia), Camellya.__new__(Camellya)]
+        task = MagicMock(chars=team)
+        for char in team:
+            char.task = task
+        for current, expected in zip(team, team[1:] + team[:1]):
+            chosen = [char for char in team if char is not current
+                      and char.get_switch_priority(current, has_intro=True) > SwitchPriority.NO]
+            self.assertEqual([expected], chosen)
+        for char in team:
+            char.is_con_full = MagicMock(side_effect=[False, True, True])
+            char.time_elapsed_accounting_for_freeze = lambda start: 0
+            char.click_resonance = lambda: (False,)
+            char.click = char.sleep = MagicMock()
+            char.click_liberation = MagicMock()
+            with patch('src.char.BaseChar.BaseChar.switch_next_char'):
+                char.switch_next_char()
+            self.assertTrue(char.click_liberation.called)
 
     def test_phrolova_team_healers_fill_concerto_before_leaving(self):
         team = [ShoreKeeper.__new__(ShoreKeeper), Cantarella.__new__(Cantarella), Phrolova.__new__(Phrolova)]
