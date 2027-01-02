@@ -2,6 +2,7 @@ import time
 from decimal import Decimal, ROUND_HALF_UP, ROUND_DOWN, ROUND_UP
 from ok import color_range_to_bound
 from src.char.BaseChar import BaseChar, SwitchPriority
+from src.char.team_order import CAMELLYA_TEAM, fill_concerto, is_team, team_priority
 import cv2
 import numpy as np
 
@@ -20,7 +21,14 @@ class Camellya(BaseChar):
         super().reset_state()
         self.waiting_for_forte_drop = False
 
+    def switch_next_char(self, *args, **kwargs):
+        if is_team(self.task, CAMELLYA_TEAM):
+            fill_concerto(self)
+        return super().switch_next_char(*args, **kwargs)
+
     def get_switch_priority(self, current_char=None, has_intro=False, target_low_con=False):
+        if (priority := team_priority(self, current_char)) is not None:
+            return priority
         if has_intro:
             return SwitchPriority.MUST
         return super().get_switch_priority(current_char, has_intro, target_low_con)

@@ -7,6 +7,7 @@ QINGXIAO_TEAM = ('Mornye', 'Denia', 'Qingxiao')
 LUHESI_TEAM = ('Mornye', 'Denia', 'Luhesi')
 AUGUSTA_TEAM = ('ShoreKeeper', 'Iuno', 'Augusta')
 GALBRENA_TEAM = ('ShoreKeeper', 'Lupa', 'Galbrena')
+CAMELLYA_TEAM = ('ShoreKeeper', 'Roccia', 'Camellya')
 # No fixed order here: Phrolova keeps her own lockout after Liberation.
 PHROLOVA_TEAM = ('ShoreKeeper', 'Cantarella', 'Phrolova')
 # No fixed order here either: Jinhsi asks to come back when her Incarnation is pending.
@@ -27,7 +28,7 @@ def team_priority(char, current_char):
     """Return the switch priority inside an ordered team, or None to use the usual rules."""
     if current_char is None or current_char is char:
         return None
-    order = next((order for order in (QINGXIAO_TEAM, LUHESI_TEAM, AUGUSTA_TEAM, GALBRENA_TEAM)
+    order = next((order for order in (QINGXIAO_TEAM, LUHESI_TEAM, AUGUSTA_TEAM, GALBRENA_TEAM, CAMELLYA_TEAM)
                   if is_team(char.task, order)), None)
     if order is None or any(getattr(teammate, 'is_down', False) is True for teammate in char.task.chars if teammate):
         return None

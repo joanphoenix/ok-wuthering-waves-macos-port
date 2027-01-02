@@ -1,6 +1,7 @@
 import time
 
 from src.char.BaseChar import BaseChar, CharType
+from src.char.team_order import CAMELLYA_TEAM, fill_concerto, is_team, team_priority
 
 
 class Roccia(BaseChar):
@@ -33,7 +34,14 @@ class Roccia(BaseChar):
         self.click_echo()
         return self.switch_next_char()
 
+    def get_switch_priority(self, current_char=None, has_intro=False, target_low_con=False):
+        if (priority := team_priority(self, current_char)) is not None:
+            return priority
+        return super().get_switch_priority(current_char, has_intro, target_low_con)
+
     def switch_next_char(self, post_action=None, free_intro=False, target_low_con=False):
+        if is_team(self.task, CAMELLYA_TEAM):
+            fill_concerto(self)
         super().switch_next_char(post_action=self.update_tool_box, free_intro=free_intro,
                                  target_low_con=target_low_con)
 
