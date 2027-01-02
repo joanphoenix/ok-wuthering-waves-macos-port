@@ -270,6 +270,20 @@ class TestCharRotation(unittest.TestCase):
             fill_concerto(char)
             self.assertEqual(calls, char.click_resonance.call_count)
 
+    def test_a_hit_gives_the_concerto_fill_more_time(self):
+        for hit, calls in ((True, 2), (False, 1)):
+            task = MagicMock(chars=[cls.__new__(cls) for cls in (ShoreKeeper, Zhezhi, Jinhsi)])
+            task.was_hit = MagicMock(return_value=hit)
+            char = task.chars[0]
+            char.task = task
+            char.logger = MagicMock()
+            char.is_con_full = MagicMock(side_effect=[False, False, True])
+            char.time_elapsed_accounting_for_freeze = MagicMock(side_effect=[0, 6])
+            char.click_resonance = MagicMock(return_value=(False,))
+            char.click = char.sleep = char.click_liberation = MagicMock()
+            fill_concerto(char)
+            self.assertEqual(calls, char.click_resonance.call_count)
+
     def test_phrolova_team_healers_fill_concerto_before_leaving(self):
         team = [ShoreKeeper.__new__(ShoreKeeper), Cantarella.__new__(Cantarella), Phrolova.__new__(Phrolova)]
         task = MagicMock(chars=team)

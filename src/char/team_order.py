@@ -16,6 +16,8 @@ JINHSI_TEAM = ('ShoreKeeper', 'Zhezhi', 'Jinhsi')
 FILL_TIMEOUT = 12
 # Jinhsi's supports stayed 12 s and still left short of full, which slowed the fight.
 JINHSI_FILL_TIMEOUT = 5
+# A hit can cut a skill short, so a character that was hit gets this much longer to fill concerto.
+HIT_EXTRA_TIME = 4
 
 
 def is_team(task, order):
@@ -50,7 +52,12 @@ def fill_concerto(char, liberation=True):
     """Keep attacking until the Outro is ready, for at most FILL_TIMEOUT seconds."""
     start = time.time()
     timeout = JINHSI_FILL_TIMEOUT if is_team(char.task, JINHSI_TEAM) else FILL_TIMEOUT
+    hit = False
     while not char.is_con_full() and char.time_elapsed_accounting_for_freeze(start) < timeout:
+        if not hit and char.task.was_hit() is True:
+            hit = True
+            timeout += HIT_EXTRA_TIME
+            char.logger.info(f'hit taken while filling concerto, allow {timeout} s')
         if not char.click_resonance()[0]:
             char.click()
         if liberation:
