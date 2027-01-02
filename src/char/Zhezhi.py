@@ -4,6 +4,7 @@ import numpy as np
 
 from ok import color_range_to_bound
 from src.char.BaseChar import BaseChar, SwitchPriority, text_white_color
+from src.char.team_order import fill_concerto, jinhsi_supports_can_fill
 
 
 class Zhezhi(BaseChar):
@@ -18,6 +19,11 @@ class Zhezhi(BaseChar):
         self._resonance_blue = False
         self.char_carlotta = None
         self.forte = 0
+
+    def switch_next_char(self, *args, **kwargs):
+        if jinhsi_supports_can_fill(self.task):
+            fill_concerto(self)
+        return super().switch_next_char(*args, **kwargs)
 
     def do_perform(self):
         if self.char_carlotta is not None:

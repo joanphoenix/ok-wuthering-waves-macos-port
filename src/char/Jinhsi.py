@@ -49,7 +49,8 @@ class Jinhsi(BaseChar):
         last_op = 'resonance'
         self.task.in_liberation = True
         while True:
-            if time.time() - start > 6:
+            # Her cinematic can outlast 6 s, so allow longer once it has started.
+            if time.time() - start > (10 if animation_start else 6):
                 self.logger.info(f'handle incarnation too long')
                 break
             if self.task.in_team()[0]:
