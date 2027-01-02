@@ -176,6 +176,17 @@ class TestCharRotation(unittest.TestCase):
             self.assertEqual(attacks, mornye.click.call_count)
             switch.assert_called_once()
 
+    def test_liberation_is_followed_when_cooldown_shows_before_the_hud_hides(self):
+        char = Suisui.__new__(Suisui)
+        char.task = MagicMock(use_liberation=True, in_liberation=False)
+        char.logger = MagicMock()
+        char.liberation_available = lambda: False
+        char.has_cd = MagicMock(side_effect=[False, True, True])
+        char.send_liberation_key = char.add_freeze_duration = char.record_liberation_use = MagicMock()
+        char.task.wait_until.side_effect = [False, True]
+        char.task.in_team.side_effect = [(False,), (True,)]
+        self.assertTrue(char.click_liberation(wait_if_cd_ready=1))
+
 
 if __name__ == '__main__':
     unittest.main()
