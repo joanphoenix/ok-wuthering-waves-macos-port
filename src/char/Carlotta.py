@@ -85,7 +85,8 @@ class Carlotta(BaseChar):
                 return False
             self.task.next_frame()
         if clicked:
-            if self.task.wait_until(lambda: not self.task.in_team()[0], time_out=0.4,
+            # The cinematic can start later than 0.4 s, and a missed one reads as the end of combat.
+            if self.task.wait_until(lambda: not self.task.in_team()[0], time_out=1,
                                     post_action=self.click_with_interval):
                 self.task.in_liberation = True
                 self.logger.debug('not in_team successfully casted liberation')
