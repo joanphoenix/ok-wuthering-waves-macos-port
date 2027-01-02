@@ -14,6 +14,8 @@ PHROLOVA_TEAM = ('ShoreKeeper', 'Cantarella', 'Phrolova')
 JINHSI_TEAM = ('ShoreKeeper', 'Zhezhi', 'Jinhsi')
 # Longest a character keeps attacking to fill concerto before leaving anyway.
 FILL_TIMEOUT = 12
+# Jinhsi's supports stayed 12 s and still left short of full, which slowed the fight.
+JINHSI_FILL_TIMEOUT = 5
 
 
 def is_team(task, order):
@@ -47,7 +49,8 @@ def jinhsi_supports_can_fill(task):
 def fill_concerto(char, liberation=True):
     """Keep attacking until the Outro is ready, for at most FILL_TIMEOUT seconds."""
     start = time.time()
-    while not char.is_con_full() and char.time_elapsed_accounting_for_freeze(start) < FILL_TIMEOUT:
+    timeout = JINHSI_FILL_TIMEOUT if is_team(char.task, JINHSI_TEAM) else FILL_TIMEOUT
+    while not char.is_con_full() and char.time_elapsed_accounting_for_freeze(start) < timeout:
         if not char.click_resonance()[0]:
             char.click()
         if liberation:

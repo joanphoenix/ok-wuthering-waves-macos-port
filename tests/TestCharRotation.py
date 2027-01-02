@@ -19,7 +19,7 @@ from src.char.Qingxiao import Qingxiao
 from src.char.Roccia import Roccia
 from src.char.ShoreKeeper import ShoreKeeper
 from src.char.Suisui import Suisui
-from src.char.team_order import jinhsi_supports_can_fill
+from src.char.team_order import fill_concerto, jinhsi_supports_can_fill
 from src.char.YangYangSp import YangYangSp
 from src.char.Zhezhi import Zhezhi
 from src.Labels import Labels
@@ -257,6 +257,18 @@ class TestCharRotation(unittest.TestCase):
             with patch('src.char.BaseChar.BaseChar.switch_next_char'):
                 char.switch_next_char()
             self.assertTrue(char.click_liberation.called)
+
+    def test_jinhsi_supports_stop_filling_sooner_than_other_teams(self):
+        for team, calls in (([ShoreKeeper, Zhezhi, Jinhsi], 0), ([ShoreKeeper, Cantarella, Phrolova], 1)):
+            task = MagicMock(chars=[cls.__new__(cls) for cls in team])
+            char = task.chars[0]
+            char.task = task
+            char.is_con_full = MagicMock(side_effect=[False, True])
+            char.time_elapsed_accounting_for_freeze = lambda start: 6
+            char.click_resonance = MagicMock(return_value=(False,))
+            char.click = char.sleep = char.click_liberation = MagicMock()
+            fill_concerto(char)
+            self.assertEqual(calls, char.click_resonance.call_count)
 
     def test_phrolova_team_healers_fill_concerto_before_leaving(self):
         team = [ShoreKeeper.__new__(ShoreKeeper), Cantarella.__new__(Cantarella), Phrolova.__new__(Phrolova)]
