@@ -7,6 +7,7 @@ import numpy as np
 import math
 
 from src.char.BaseChar import BaseChar, SwitchPriority, forte_white_color
+from src.char.team_order import ZANI_TEAM, is_team
 from ok import color_range_to_bound
 
 class State(Enum):
@@ -117,6 +118,20 @@ class Zani(BaseChar):
         self.logger.info('scene2: E on CD, normal attack until can switch')
         self.normal_attack_until_can_switch()
         return self.switch_next_char()
+
+    def switch_next_char(self, *args, **kwargs):
+        if self.in_liberation and is_team(self.task, ZANI_TEAM):
+            self.finish_liberation()
+        return super().switch_next_char(*args, **kwargs)
+
+    def finish_liberation(self):
+        """Keep casting Nightfall until the second Liberation, instead of swapping out between them."""
+        start = time.time()
+        while self.in_liberation and self.time_elapsed_accounting_for_freeze(start) < 20:
+            if self.should_end_liberation():
+                self.click_liber2()
+            else:
+                self.nightfall_combo()
 
     # ─── 新增辅助方法 ───────────────────────────────────────────────
     def _try_liberation(self, wait_crisis=False):
