@@ -4,6 +4,7 @@ import numpy as np
 
 from ok import color_range_to_bound
 from src.char.BaseChar import BaseChar, SwitchPriority
+from src.char.team_order import GALBRENA_TEAM, fill_concerto, is_team, team_priority
 
 
 class Lupa(BaseChar):
@@ -77,7 +78,14 @@ class Lupa(BaseChar):
     def still_in_liberation(self):
         return self.time_elapsed_accounting_for_freeze(self.last_liberation) < 12
 
+    def switch_next_char(self, *args, **kwargs):
+        if is_team(self.task, GALBRENA_TEAM):
+            fill_concerto(self)
+        return super().switch_next_char(*args, **kwargs)
+
     def get_switch_priority(self, current_char=None, has_intro=False, target_low_con=False):
+        if (priority := team_priority(self, current_char)) is not None:
+            return priority
         if self.still_in_liberation():
             return SwitchPriority.MUST
         if has_intro and current_char and current_char.char_name in {'chang_changli'}:
