@@ -512,6 +512,8 @@ class BaseChar:
             down_time (float, optional): 按键按下的持续时间。默认为 0.01。
         """
         self._liberation_available = False
+        # Lets the combat check tell a liberation cinematic from a finished fight.
+        self.task.last_liberation_press = time.time()
         self.task.send_key(self.get_liberation_key(), interval=interval, down_time=down_time, after_sleep=after_sleep)
 
     def record_resonance_use(self):

@@ -3,6 +3,7 @@ from unittest.mock import MagicMock
 
 import numpy as np
 
+from src.combat.CombatCheck import CombatCheck
 from src.task.BaseCombatTask import BaseCombatTask
 from src.task.BaseWWTask import isolate_dim_text_to_black, isolate_white_text_to_black
 
@@ -53,6 +54,27 @@ class TestConcertoTopUp(unittest.TestCase):
             self.assertEqual(attacks + 1, current.continues_normal_attack.call_count)
             task._choose_switch_target.assert_called_once_with(current, bool(attacks), target_low_con=False)
 
+
+class TestCinematicDuringRetarget(unittest.TestCase):
+    def make_task(self, results):
+        task = CombatCheck.__new__(CombatCheck)
+        answers = iter(results)
+
+        def retarget(timeout, check_health):
+            found, hidden = next(answers)
+            task._hud_hidden_in_retarget = task._hud_hidden_in_retarget or hidden
+            return found
+
+        task._retarget = retarget
+        task.target_visible = lambda: False
+        task.in_team = lambda: (True, 0, 3)
+        return task
+
+    def test_retarget_runs_again_after_the_hud_was_hidden(self):
+        self.assertTrue(self.make_task([(False, True), (True, False)]).target_enemy(time_out=3))
+
+    def test_lost_target_with_the_hud_visible_stays_lost(self):
+        self.assertFalse(self.make_task([(False, False)]).target_enemy(time_out=3))
 
 if __name__ == '__main__':
     unittest.main()
