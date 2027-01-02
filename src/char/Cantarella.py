@@ -1,5 +1,6 @@
 import time
 from src.char.BaseChar import BaseChar, SwitchPriority, forte_white_color
+from src.char.team_order import PHROLOVA_TEAM, fill_concerto, is_team
 
 
 class Cantarella(BaseChar):
@@ -12,6 +13,12 @@ class Cantarella(BaseChar):
         if has_intro and current_char and current_char.char_name in {'char_roccia', 'char_sanhua'}:
             return SwitchPriority.MUST
         return super().get_switch_priority(current_char, has_intro, target_low_con)
+
+    def switch_next_char(self, *args, **kwargs):
+        # Two healers without Outro cannot hand over to each other, which stalls this team.
+        if is_team(self.task, PHROLOVA_TEAM):
+            fill_concerto(self)
+        return super().switch_next_char(*args, **kwargs)
 
     def do_perform(self):
         perform_under_outro = False

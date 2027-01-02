@@ -5,6 +5,8 @@ from src.char.BaseChar import SwitchPriority
 
 QINGXIAO_TEAM = ('Mornye', 'Denia', 'Qingxiao')
 AUGUSTA_TEAM = ('ShoreKeeper', 'Iuno', 'Augusta')
+# No fixed order here: Phrolova keeps her own lockout after Liberation.
+PHROLOVA_TEAM = ('ShoreKeeper', 'Cantarella', 'Phrolova')
 # Longest a character keeps attacking to fill concerto before leaving anyway.
 FILL_TIMEOUT = 12
 
