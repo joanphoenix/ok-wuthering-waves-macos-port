@@ -4,6 +4,7 @@ import time
 from src.char.BaseChar import SwitchPriority
 
 QINGXIAO_TEAM = ('Mornye', 'Denia', 'Qingxiao')
+LUHESI_TEAM = ('Mornye', 'Denia', 'Luhesi')
 AUGUSTA_TEAM = ('ShoreKeeper', 'Iuno', 'Augusta')
 # No fixed order here: Phrolova keeps her own lockout after Liberation.
 PHROLOVA_TEAM = ('ShoreKeeper', 'Cantarella', 'Phrolova')
@@ -15,11 +16,15 @@ def is_team(task, order):
     return {type(char).__name__ for char in getattr(task, 'chars', []) if char} == set(order)
 
 
+def is_mornye_denia_team(task):
+    return is_team(task, QINGXIAO_TEAM) or is_team(task, LUHESI_TEAM)
+
+
 def team_priority(char, current_char):
     """Return the switch priority inside an ordered team, or None to use the usual rules."""
     if current_char is None or current_char is char:
         return None
-    order = next((order for order in (QINGXIAO_TEAM, AUGUSTA_TEAM) if is_team(char.task, order)), None)
+    order = next((order for order in (QINGXIAO_TEAM, LUHESI_TEAM, AUGUSTA_TEAM) if is_team(char.task, order)), None)
     if order is None or any(getattr(teammate, 'is_down', False) is True for teammate in char.task.chars if teammate):
         return None
     next_name = order[(order.index(type(current_char).__name__) + 1) % len(order)]
