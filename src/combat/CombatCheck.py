@@ -30,6 +30,8 @@ RETARGET_SETTLE = 0.2
 RETARGET_CLICK_INTERVAL = 0.45
 # 串流血条的渐变/压缩会让同一条血条仅约 60% 像素落在颜色范围内。
 CLOUD_HEALTH_BAR_FILL = 0.6
+# A liberation cinematic hides the HUD; wait this long for it before ending combat.
+CINEMATIC_TIMEOUT = 7
 
 
 class CombatCheck(BaseWWTask):
@@ -379,6 +381,20 @@ class CombatCheck(BaseWWTask):
         if self.target_visible():
             return True
         timeout = self.target_enemy_time_out if time_out is None else time_out
+        self._hud_hidden_in_retarget = False
+        if self._retarget(timeout, check_health):
+            return True
+        if not self._hud_hidden_in_retarget:
+            return False
+        # A liberation R press we did not see land: let its cinematic finish and look again.
+        logger.info('HUD hidden during retarget, wait for it before ending combat')
+        start = time.time()
+        while not self.in_team()[0] and time.time() - start < CINEMATIC_TIMEOUT:
+            super(BaseWWTask, self).sleep(0.1)
+            self.next_frame()
+        return self._retarget(timeout, check_health)
+
+    def _retarget(self, timeout, check_health):
         logger.info(f'target lost try retarget {timeout}')
         start = time.time()
         health_lost_start = None
@@ -398,6 +414,8 @@ class CombatCheck(BaseWWTask):
             self.next_frame()
             if self.target_visible():
                 return True
+            if time.time() - getattr(self, 'last_liberation_press', 0) < 3 and not self.in_team()[0]:
+                self._hud_hidden_in_retarget = True
             if check_health:
                 # 云游戏分支的 target_visible() 已在当前帧检查过 check_health_bar()，避免重复识图
                 if is_browser or not self.check_health_bar():
